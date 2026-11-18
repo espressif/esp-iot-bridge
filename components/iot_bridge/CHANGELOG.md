@@ -1,24 +1,32 @@
 # ChangeLog
 
-## v1.2.0-dev - 2026.07.02
+## v1.2.0-dev - 2026.11.18
 
 ### Supported ESP-IDF Version
 
-- Add v6.0 and v6.1
+- Add v6.0 ([4539083](https://github.com/espressif/esp-iot-bridge/commit/453908342ae25aa2885d8a8cc6d9f84a0bac2012)), v6.1 ([a9d5d92](https://github.com/espressif/esp-iot-bridge/commit/a9d5d924a449d38aa5130b7c5a31ffe769071a2e)) and v6.2 ([eb425a6](https://github.com/espressif/esp-iot-bridge/commit/eb425a6fa1f6b3c2d39cbfd36d7b4d268e5076cd)), and remove support for ESP-IDF v5.2 that is no longer maintained ([eb425a6](https://github.com/espressif/esp-iot-bridge/commit/eb425a6fa1f6b3c2d39cbfd36d7b4d268e5076cd))
 
 ### Supported Socs
 
-- ESP32-S31
+- ESP32-S31 ([edc4a91](https://github.com/espressif/esp-iot-bridge/commit/edc4a91d7e6d6af845599c3ce2712f2a1c94622a))
 
 ### Feature
 
-- feat(Kconfig): Add route priority options for the Wi-Fi station, Ethernet, SPI and SDIO external netifs
-- feat(bridge_common): With `CONFIG_ESP_NETIF_SET_DNS_PER_DEFAULT_NETIF` (implied by `CONFIG_BRIDGE_ENABLE`), the DNS of the data forwarding netifs follows the current default netif when multiple external netifs are used, and is re-synchronized on link up/down of the external netifs
+- feat(Kconfig): Add route priority options for the Wi-Fi station, Ethernet, SPI and SDIO external netifs ([5e16a8a](https://github.com/espressif/esp-iot-bridge/commit/5e16a8a9d49974cf39f7ba96d2db3ad8c0e41aa4))
+- feat(bridge_common): With `CONFIG_ESP_NETIF_SET_DNS_PER_DEFAULT_NETIF` (implied by `CONFIG_BRIDGE_ENABLE`), the DNS of the data forwarding netifs follows the current default netif when multiple external netifs are used, and is re-synchronized on link up/down of the external netifs ([5e16a8a](https://github.com/espressif/esp-iot-bridge/commit/5e16a8a9d49974cf39f7ba96d2db3ad8c0e41aa4))
+- feat(wifi_prov_mgr, web_server): Update the components to adapt to ESP-IDF v6.0 ([b943409](https://github.com/espressif/esp-iot-bridge/commit/b9434097ec4eb22fa5bd967e4cf7298d1d7fd5c9))
 
 ### Bugfix
 
-- fix(bridge_wifi): Use the DNS of the default netif instead of a fixed external netif when the SoftAP starts
-- fix(bridge_common): Do not block the lwIP thread when posting the DNS update event
+- fix(bridge_wifi): Use the DNS of the default netif instead of a fixed external netif when the SoftAP starts ([5e16a8a](https://github.com/espressif/esp-iot-bridge/commit/5e16a8a9d49974cf39f7ba96d2db3ad8c0e41aa4))
+- fix(bridge_common): Do not block the lwIP thread when posting the DNS update event ([5e16a8a](https://github.com/espressif/esp-iot-bridge/commit/5e16a8a9d49974cf39f7ba96d2db3ad8c0e41aa4))
+- fix: Reject /31 subnet mask in net segment prefix validation, and stop dhcps before restoring the old IP info if dhcps_start fails ([27da3ea](https://github.com/espressif/esp-iot-bridge/commit/27da3ea197bca11a909dbd858381e95da0cc4fc8))
+- fix: Fixed `esp_bridge_netif_set_net_segment_ip_prefix()` rejecting valid single-segment network prefixes (e.g. 10.10.123.0/24) and added error logs when prefix validation fails ([68ed75b](https://github.com/espressif/esp-iot-bridge/commit/68ed75b2df4d6d7f1b7075f7b520e3010fb4e26c))
+- fix: Enforce LF line endings for patch files on Windows ([9d5574a](https://github.com/espressif/esp-iot-bridge/commit/9d5574acb6346038e9ebc686114bb7d7131a13dc))
+
+### Chore
+
+- doc: Align bridge docs and API comments ([94340ae](https://github.com/espressif/esp-iot-bridge/commit/94340aefddf5646912ca0a7ca372a6ba460a0263))
 
 ## v1.1.0 - 2026.06.22
 
