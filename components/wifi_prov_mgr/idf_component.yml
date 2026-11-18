@@ -1,5 +1,5 @@
 dependencies:
-  idf: ">=5.2"
+  idf: ">=5.3"
   espressif/qrcode: "^0.1.0"
   espressif/network_provisioning:
     version: "^1.2.4"

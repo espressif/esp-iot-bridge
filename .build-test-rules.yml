@@ -1,0 +1,54 @@
+# Build rules for idf-build-apps, see https://docs.espressif.com/projects/idf-build-apps/en/latest/references/manifest.html
+
+.idf_version_rules: &idf_version_rules
+  - if: IDF_TARGET in ["esp32c5", "esp32c61"] and IDF_VERSION < "5.5.2"
+    reason: esp32c5 and esp32c61 are supported from IDF v5.5.2
+  - if: IDF_TARGET == "esp32s31" and IDF_VERSION < "6.1.0"
+    reason: esp32s31 is supported from IDF v6.1
+
+.all_targets: &all_targets
+  - if: IDF_TARGET in ["esp32", "esp32c2", "esp32c3", "esp32s2", "esp32s3", "esp32c6", "esp32c5", "esp32c61", "esp32s31"]
+
+# esp32c61 is not covered here: drivers/src/spi_slave_api.c has no esp32c61 port, so wired_nic
+# and the SPI variants of wireless_nic fail to build. 4g_nic and the default wireless_nic config
+# build on esp32c61 but are not covered yet.
+.targets_without_c61: &targets_without_c61
+  - if: IDF_TARGET in ["esp32", "esp32c2", "esp32c3", "esp32s2", "esp32s3", "esp32c6", "esp32c5", "esp32s31"]
+
+examples/wifi_router:
+  enable: *all_targets
+  disable: *idf_version_rules
+
+examples/4g_hotspot:
+  enable: *all_targets
+  disable: *idf_version_rules
+
+examples/iperf/ethernet_wireless_nic:
+  enable: *all_targets
+  disable: *idf_version_rules
+
+examples/wired_nic:
+  enable: *targets_without_c61
+  disable: *idf_version_rules
+
+examples/4g_nic:
+  enable: *targets_without_c61
+  disable: *idf_version_rules
+
+examples/wireless_nic:
+  enable: *targets_without_c61
+  disable:
+    - if: IDF_TARGET in ["esp32c5", "esp32c61"] and IDF_VERSION < "5.5.2"
+      reason: esp32c5 and esp32c61 are supported from IDF v5.5.2
+    - if: IDF_TARGET == "esp32s31" and IDF_VERSION < "6.1.0"
+      reason: esp32s31 is supported from IDF v6.1
+    - if: CONFIG_NAME in ["sdio_fwd", "sdio_eth"] and IDF_TARGET != "esp32"
+      reason: CI coverage choice, Kconfig also allows SDIO on esp32c6 and esp32c5
+    - if: CONFIG_NAME == "eth_spi" and IDF_TARGET == "esp32"
+      reason: CI coverage choice, esp32 builds the SDIO variants instead
+    - if: CONFIG_NAME == "spi_modem_ble" and IDF_TARGET not in ["esp32c2", "esp32c3", "esp32c6", "esp32c5"]
+      reason: CI coverage choice
+    - if: CONFIG_NAME == "ble_prov" and IDF_TARGET not in ["esp32s3", "esp32s31"]
+      reason: CI coverage choice
+    - if: CONFIG_NAME == "spi_modem_usb" and IDF_TARGET not in ["esp32s2", "esp32s3", "esp32s31"]
+      reason: BRIDGE_DATA_FORWARDING_NETIF_USB depends on esp32s2, esp32s3 or esp32s31

@@ -2,20 +2,14 @@ diff --git a/src/core/ipv4/ip4_napt.c b/src/core/ipv4/ip4_napt.c
 index afc2695d..5472c5dc 100644
 --- a/src/core/ipv4/ip4_napt.c
 +++ b/src/core/ipv4/ip4_napt.c
-@@ -41,6 +41,10 @@
- 
- #if ESP_LWIP && LWIP_IPV4 && IP_NAPT
+@@ -43,2 +43,6 @@
  
 +#ifdef ESP_IDF_LWIP_HOOK_FILENAME
 +#include ESP_IDF_LWIP_HOOK_FILENAME
 +#endif
 +
  #include <assert.h>
- #include <stdbool.h>
- #include <string.h>
-@@ -624,6 +628,11 @@ ip_napt_add(u8_t proto, u32_t src, u16_t sport, u32_t dest, u16_t dport, u32_t s
-     return mport;
-   }
+@@ -626,2 +630,7 @@ ip_napt_add(u8_t proto, u32_t src, u16_t sport, u32_t dest, u16_t dport, u32_t s
    LWIP_DEBUGF(NAPT_DEBUG, ("ip_napt_add() failed to insert\n"));
 +
 +#ifdef IP_NAPT_ADD_FAILED_HOOK
@@ -23,22 +17,14 @@ index afc2695d..5472c5dc 100644
 +#endif
 +
    return 0;
- }
- 
-@@ -1069,6 +1078,10 @@ ip_napt_maint(void)
-   }
-   ip_napt_gc(now, false /* make_room */);
+@@ -1071,2 +1080,6 @@ ip_napt_maint(void)
    s_last_now = now;
 +
 +#ifdef IOT_BRIDGE_NAPT_TABLE_CLEAR
 +  IOT_BRIDGE_NAPT_TABLE_CLEAR();
 +#endif
  }
- 
- static void
-@@ -1086,4 +1099,33 @@ ip_napt_get_stats(struct stats_ip_napt *stats)
- }
- #endif /* LWIP_STATS */
+@@ -1088,2 +1101,31 @@ ip_napt_get_stats(struct stats_ip_napt *stats)
  
 +#define IP_GET_V4(ipaddr)          (ip_2_ip4(ipaddr))
 +

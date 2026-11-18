@@ -22,7 +22,7 @@ ESP-IoT-Bridge 方案主要针对 IoT 应用场景下的各种网络接口之间
 
 乐鑫 ESP-IoT-Bridge 方案已经适配乐鑫多种芯片：
 
-| 芯片     |  ESP-IDF Release/v5.2  |  ESP-IDF Release/v5.3  |  ESP-IDF Release/v5.4  |  ESP-IDF Release/v5.5  |  ESP-IDF Release/v6.0  |  ESP-IDF Release/v6.1  |
+| 芯片     |  ESP-IDF Release/v5.3  |  ESP-IDF Release/v5.4  |  ESP-IDF Release/v5.5  |  ESP-IDF Release/v6.0  |  ESP-IDF Release/v6.1  |  ESP-IDF Release/v6.2  |
 | :------- | :--------------------: | :--------------------: | :--------------------: | :--------------------: | :--------------------: | :--------------------: |
 | ESP32    | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] |
 | ESP32-C3 | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] |
@@ -30,8 +30,8 @@ ESP-IoT-Bridge 方案主要针对 IoT 应用场景下的各种网络接口之间
 | ESP32-S3 | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] |
 | ESP32-C2 | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] |
 | ESP32-C6 | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] |
-| ESP32-C5 |                        |                        | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] |
-| ESP32-C61|                        |                        | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] |
+| ESP32-C5 |                        | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] |
+| ESP32-C61|                        | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] |
 
 [supported]: https://img.shields.io/badge/-%E6%94%AF%E6%8C%81-green "supported"
 
@@ -86,7 +86,7 @@ ESP-IoT-Bridge 方案提供多个网络接口，不同的网络接口可以分�
 ### ​注意事项
 - 从 ([a4ab5cc](https://github.com/espressif/esp-iot-bridge/commit/a4ab5ccdbe07329802fff2778c67496b83ecf0dd)) 之后 esp-iot-bridge 只支持 esp-idf/v5.x 版本。
 - 自 **iot_bridge v1.0.0** 起，USB 功能需要使用 **ESP-IDF v5.1.4 或更高版本**。对于使用 **ESP-IDF 5.0-5.1.3** 的系统：
-    - **推荐方案**：升级 ESP-IDF 至 ≥ v5.2.0
+    - **推荐方案**：升级 ESP-IDF 至 ≥ v5.3.0
     - **旧版兼容方案**：降级 iot_bridge 至 v0.11.9（当前最新版 esp_tinyusb 组件不支持 RNDIS 协议，如需 RNDIS 功能必须采用此特定配置）
         ```yml
         espressif/iot_bridge:
@@ -239,7 +239,7 @@ $ git clone https://github.com/espressif/esp-iot-bridge.git
 
 - 为确保成功获取了完整的 ESP-IDF，请在终端中输入 `idf.py --version`，如果输出结果类似于 `ESP-IDF v5.5-rc1`，则代表安装成功。详细的安装和配置说明请参考[快速入门文档](https://docs.espressif.com/projects/esp-idf/zh_CN/latest/esp32s2/get-started/index.html)。
 
-- 成功获取到 ESP-IDF 之后，请将 ESP-IDF 版本切换到 `release/v5.2`  及其以上版本。
+- 成功获取到 ESP-IDF 之后，请将 ESP-IDF 版本切换到 `release/v5.3` 及其以上版本。
 
 - 由于 IoT-Bridge 组件的某些特性以及 ESP-IDF 的某些限制，组件在编译时将会给当前使用的 ESP-IDF 打上 [patch](https://github.com/espressif/esp-iot-bridge/tree/master/components/iot_bridge/patch)，为了避免对其他项目的影响，推荐为 IoT-Bridge 项目单独维护 ESP-IDF。
 
@@ -259,7 +259,7 @@ $ git clone https://github.com/espressif/esp-iot-bridge.git
 
     | IDF Version               |          | 备注                          |
     | ------------------------- | -------- | ---------------------------- |
-    | ESP-IDF Release/v5.2-v6.1 | **支持** | 目前不能同时选择 SDIO 和 SPI 接口 |
+    | ESP-IDF Release/v5.3-v6.2 | **支持** | 目前不能同时选择 SDIO 和 SPI 接口 |
 
     ```
                                  +-- USB  <-+->  Computer

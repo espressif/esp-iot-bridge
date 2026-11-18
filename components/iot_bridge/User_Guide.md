@@ -24,7 +24,7 @@ ESP-IoT-Bridge solution focuses on connectivity and communication between variou
 
 ESP-IoT-Bridge is supported by various Espressif chips, as shown in the table below:
 
-| Chip     |  ESP-IDF Release/v5.2  |  ESP-IDF Release/v5.3  |  ESP-IDF Release/v5.4  |  ESP-IDF Release/v5.5  |  ESP-IDF Release/v6.0  |  ESP-IDF Release/v6.1  |
+| Chip     |  ESP-IDF Release/v5.3  |  ESP-IDF Release/v5.4  |  ESP-IDF Release/v5.5  |  ESP-IDF Release/v6.0  |  ESP-IDF Release/v6.1  |  ESP-IDF Release/v6.2  |
 | :------- | :--------------------: | :--------------------: | :--------------------: | :--------------------: | :--------------------: | :--------------------: |
 | ESP32    | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] |
 | ESP32-C3 | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] |
@@ -32,8 +32,8 @@ ESP-IoT-Bridge is supported by various Espressif chips, as shown in the table be
 | ESP32-S3 | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] |
 | ESP32-C2 | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] |
 | ESP32-C6 | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] |
-| ESP32-C5 |                        |                        | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] |
-| ESP32-C61|                        |                        | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] |
+| ESP32-C5 |                        | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] |
+| ESP32-C61|                        | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] | ![supported][supported] |
 
 [supported]: https://img.shields.io/badge/-supported-green "supported"
 
@@ -87,9 +87,9 @@ Notes:
 
 ### Notes
 
-- Current releases require **ESP-IDF ≥5.2** (see `idf_component.yml`). CI validates against release **5.2–5.5** and **6.0–6.1**.
+- Current releases require **ESP-IDF ≥5.3** (see `idf_component.yml`). CI validates against release **5.3–5.5** and **6.0–6.2**.
 - Starting from **iot_bridge v1.0.0**, USB features require **ESP-IDF v5.1.4 or later**. For systems using **ESP-IDF 5.0-5.1.3**:
-    - **Recommended**: Upgrade ESP-IDF to ≥ v5.2.0
+    - **Recommended**: Upgrade ESP-IDF to ≥ v5.3.0
     - **Legacy compatibility**: Downgrade iot_bridge to v0.11.9 (the latest esp_tinyusb component does not support RNDIS; use this configuration if RNDIS is required)
         ```yml
         espressif/iot_bridge:
@@ -242,7 +242,7 @@ $ git clone https://github.com/espressif/esp-iot-bridge.git
 
 - To ensure that you have successfully installed the complete ESP-IDF, enter `idf.py --version` in the terminal. If the output is similar to `ESP-IDF v5.5-rc1`, it means the installation was successful. For detailed installation and configuration instructions, see the [Quick Start Guide](https://docs.espressif.com/projects/esp-idf/en/latest/esp32s2/get-started/index.html).
 
-- After successfully obtaining ESP-IDF, switch the ESP-IDF version to `release/v5.2` or above.
+- After successfully obtaining ESP-IDF, switch the ESP-IDF version to `release/v5.3` or above.
 
 - Due to certain characteristics of the IoT-Bridge component and some limitations of ESP-IDF, the component will apply a [patch](https://github.com/espressif/esp-iot-bridge/tree/master/components/iot_bridge/patch) during compilation for the currently used ESP-IDF. To avoid impacting other projects, it is recommended to maintain a separate ESP-IDF for the IoT-Bridge project.
 
@@ -262,7 +262,7 @@ $ git clone https://github.com/espressif/esp-iot-bridge.git
 
     | IDF Version               |             | Note                                                                   |
     | ------------------------- | ----------- | ---------------------------------------------------------------------- |
-    | ESP-IDF Release/v5.2-v6.1 | **Support** | Currently, SDIO and SPI interfaces cannot be selected at the same time |
+    | ESP-IDF Release/v5.3-v6.2 | **Support** | Currently, SDIO and SPI interfaces cannot be selected at the same time |
 
     ```
                                  +-- USB  <-+->  Computer
