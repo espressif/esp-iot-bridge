@@ -60,7 +60,7 @@ esp_err_t esp_bridge_wifi_set_config(wifi_interface_t interface, wifi_config_t *
         memcpy((char*)conf->ap.ssid, temp_ssid, sizeof(conf->ap.ssid));
 #endif
         conf->ap.max_connection = BRIDGE_SOFTAP_MAX_CONNECT_NUMBER;
-        conf->ap.authmode = strlen((char*)conf->ap.password) < 8 ? WIFI_AUTH_OPEN : WIFI_AUTH_WPA2_PSK;
+        conf->ap.authmode = strnlen((char*)conf->ap.password, sizeof(conf->ap.password)) < 8 ? WIFI_AUTH_OPEN : WIFI_AUTH_WPA2_PSK;
         ESP_LOGI(TAG, "[%s] softap ssid: %.32s password: %.64s", __func__, conf->ap.ssid, conf->ap.password);
         ret = esp_wifi_set_config(WIFI_IF_AP, conf);
 #if defined(CONFIG_BRIDGE_WIFI_PMF_DISABLE)
@@ -119,7 +119,7 @@ esp_err_t esp_bridge_wifi_set(wifi_mode_t mode,
         memcpy((char*)wifi_cfg.ap.ssid, softap_ssid, sizeof(wifi_cfg.ap.ssid));
         strlcpy((char*)wifi_cfg.ap.password, password, sizeof(wifi_cfg.ap.password));
         wifi_cfg.ap.max_connection = BRIDGE_SOFTAP_MAX_CONNECT_NUMBER;
-        wifi_cfg.ap.authmode = strlen((char*)wifi_cfg.ap.password) < 8 ? WIFI_AUTH_OPEN : WIFI_AUTH_WPA2_PSK;
+        wifi_cfg.ap.authmode = strnlen((char*)wifi_cfg.ap.password, sizeof(wifi_cfg.ap.password)) < 8 ? WIFI_AUTH_OPEN : WIFI_AUTH_WPA2_PSK;
         ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &wifi_cfg));
 #if defined(CONFIG_BRIDGE_WIFI_PMF_DISABLE)
         esp_wifi_disable_pmf_config(WIFI_IF_AP);
