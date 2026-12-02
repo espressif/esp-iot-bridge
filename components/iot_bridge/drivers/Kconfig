@@ -1,142 +1,532 @@
 menu "Bridge Driver Configuration"
     depends on BRIDGE_EXTERNAL_NETIF_SPI || BRIDGE_DATA_FORWARDING_NETIF_SPI || BRIDGE_EXTERNAL_NETIF_SDIO || BRIDGE_DATA_FORWARDING_NETIF_SDIO
 
-    menu "SPI Configuration"
-        depends on BRIDGE_EXTERNAL_NETIF_SPI || BRIDGE_DATA_FORWARDING_NETIF_SPI
+    choice BRIDGE_DRIVER_VERSION
+        prompt "SPI/SDIO Driver Version"
+        default BRIDGE_DRIVER_V3_1
+        help
+            Select the SPI/SDIO transport driver version:
+            - v3.1.0 (esp-hosted-mcu v3.1.0): Default driver supporting both Slave
+              (Coprocessor) and MCU Host (Master, e.g. ESP32-P4).
+              WARNING: Incompatible with the legacy driver protocol. Upgrading to
+              v3.1.0 requires upgrading both the Slave and the Host (Linux or MCU).
+            - Legacy (esp-hosted-fg): Original slave-only SPI/SDIO driver retained
+              for backward compatibility with existing hosts running the legacy driver.
+
+        config BRIDGE_DRIVER_V3_1
+            bool "v3.1.0 (esp-hosted-mcu v3.1.0, Slave & MCU Host)"
+
+        config BRIDGE_DRIVER_LEGACY
+            bool "Legacy (original esp-hosted-fg slave driver)"
+            depends on !IDF_TARGET_ESP32P4 && !IDF_TARGET_ESP32C61
+            depends on !(IDF_TARGET_ESP32S3 && (BRIDGE_EXTERNAL_NETIF_SDIO || BRIDGE_DATA_FORWARDING_NETIF_SDIO))
+    endchoice
+
+    choice BRIDGE_DRIVER_ROLE
+        prompt "SPI/SDIO Driver Role (Slave / MCU Host)"
+        depends on BRIDGE_DRIVER_V3_1
+        default BRIDGE_DRIVER_ROLE_HOST if IDF_TARGET_ESP32P4
+        default BRIDGE_DRIVER_ROLE_SLAVE
+        help
+            Select whether this ESP device acts as the SPI/SDIO Slave (Coprocessor,
+            connects to a Linux or MCU Host) or as the SPI/SDIO MCU Host (Master,
+            e.g. ESP32-P4 connecting to an ESP slave running esp-iot-bridge).
+
+        config BRIDGE_DRIVER_ROLE_SLAVE
+            bool "Slave (Coprocessor)"
+            depends on !IDF_TARGET_ESP32P4
+
+        config BRIDGE_DRIVER_ROLE_HOST
+            bool "MCU Host (Master)"
+    endchoice
+
+    choice BRIDGE_DEV_BOARD
+        prompt "Select PCB Board Preset (Optional)"
+        depends on BRIDGE_DRIVER_V3_1
+        default BRIDGE_BOARD_P4_FUNC_C6 if IDF_TARGET_ESP32P4
+        default BRIDGE_BOARD_NONE
+        help
+            Optional board preset that provides default SPI/SDIO GPIO pinouts
+            (e.g. ESP32-P4-Function-EV-Board with on-board ESP32-C6).
+
+        config BRIDGE_BOARD_NONE
+            bool "No specific PCB board (custom / generic defaults)"
+
+        config BRIDGE_BOARD_P4_FUNC_C6
+            bool "ESP32-P4-Function-EV-Board (P4 + on-board C6)"
+            depends on IDF_TARGET_ESP32P4 || IDF_TARGET_ESP32C6
+
+        config BRIDGE_BOARD_P4X_FUNC_C5
+            bool "ESP32-P4X-Function-EV-Board (P4 + on-board C5)"
+            depends on IDF_TARGET_ESP32P4 || IDF_TARGET_ESP32C5
+    endchoice
+
+    # =====================================================================
+    # Slave (Coprocessor) SPI Configuration
+    # =====================================================================
+    menu "SPI Slave Configuration"
+        depends on (BRIDGE_DRIVER_LEGACY || BRIDGE_DRIVER_ROLE_SLAVE) && (BRIDGE_EXTERNAL_NETIF_SPI || BRIDGE_DATA_FORWARDING_NETIF_SPI)
+
+        choice BRIDGE_SLAVE_SPI_MODE
+            prompt "Slave SPI mode"
+            depends on BRIDGE_DRIVER_V3_1
+            default BRIDGE_SLAVE_SPI_MODE_2 if IDF_TARGET_ESP32
+            default BRIDGE_SLAVE_SPI_MODE_3
+
+            config BRIDGE_SLAVE_SPI_MODE_1
+                bool "SPI mode 1"
+            config BRIDGE_SLAVE_SPI_MODE_2
+                bool "SPI mode 2"
+            config BRIDGE_SLAVE_SPI_MODE_3
+                bool "SPI mode 3"
+        endchoice
+
+        config BRIDGE_SLAVE_SPI_MODE_VALUE
+            int
+            depends on BRIDGE_DRIVER_V3_1
+            default 1 if BRIDGE_SLAVE_SPI_MODE_1
+            default 2 if BRIDGE_SLAVE_SPI_MODE_2
+            default 3
+
+        choice BRIDGE_SLAVE_SPI_CONTROLLER
+            prompt "SPI controller"
+            depends on BRIDGE_DRIVER_V3_1
+            default BRIDGE_SLAVE_SPI_CONTROLLER_HSPI
+
+            config BRIDGE_SLAVE_SPI_CONTROLLER_HSPI
+                bool "FSPI/HSPI (SPI2)"
+            config BRIDGE_SLAVE_SPI_CONTROLLER_VSPI
+                depends on IDF_TARGET_ESP32
+                bool "VSPI (SPI3)"
+        endchoice
+
+        config BRIDGE_SLAVE_SPI_CONTROLLER_NUM
+            int
+            depends on BRIDGE_DRIVER_V3_1
+            default 2 if BRIDGE_SLAVE_SPI_CONTROLLER_VSPI
+            default 1
 
         config GPIO_MOSI
             int "GPIO pin for MOSI"
+            default 9 if BRIDGE_DRIVER_LEGACY && IDF_TARGET_ESP32S31
+            default 20 if BRIDGE_BOARD_P4_FUNC_C6
+            default 8 if BRIDGE_BOARD_P4X_FUNC_C5
             default 13 if IDF_TARGET_ESP32
             default 11 if IDF_TARGET_ESP32S2 || IDF_TARGET_ESP32S3
-            default  9 if IDF_TARGET_ESP32S31
-            default  7
-            help
-                Select the GPIO pin for MOSI
+            default 21 if IDF_TARGET_ESP32S31
+            default 7
 
         config GPIO_MISO
             int "GPIO pin for MISO"
+            default 10 if BRIDGE_DRIVER_LEGACY && IDF_TARGET_ESP32S31
+            default 21 if BRIDGE_BOARD_P4_FUNC_C6
+            default 7 if BRIDGE_BOARD_P4X_FUNC_C5
             default 12 if IDF_TARGET_ESP32
             default 13 if IDF_TARGET_ESP32S2 || IDF_TARGET_ESP32S3
-            default 10 if IDF_TARGET_ESP32S31
-            default  2
-            help
-                Select the GPIO pin for MISO
+            default 22 if IDF_TARGET_ESP32S31
+            default 2
 
         config GPIO_SCLK
             int "GPIO pin for SCLK"
+            default 11 if BRIDGE_DRIVER_LEGACY && IDF_TARGET_ESP32S31
+            default 19 if BRIDGE_BOARD_P4_FUNC_C6
+            default 9 if BRIDGE_BOARD_P4X_FUNC_C5
             default 14 if IDF_TARGET_ESP32
             default 12 if IDF_TARGET_ESP32S2 || IDF_TARGET_ESP32S3
-            default 11 if IDF_TARGET_ESP32S31
-            default  6
-            help
-                Select the GPIO pin for SCLK
+            default 20 if IDF_TARGET_ESP32S31
+            default 6
 
         config GPIO_CS
             int "GPIO pin for CS"
+            default 12 if BRIDGE_DRIVER_LEGACY && IDF_TARGET_ESP32S31
+            default 18 if BRIDGE_BOARD_P4_FUNC_C6
+            default 10 if BRIDGE_BOARD_P4X_FUNC_C5
             default 15 if IDF_TARGET_ESP32
-            default 12 if IDF_TARGET_ESP32S31
+            default 23 if IDF_TARGET_ESP32S31
             default 10
-            help
-                Select the GPIO pin for CS
 
         config ESP_SPI_GPIO_HANDSHAKE
             int "GPIO pin for handshake"
+            default 13 if BRIDGE_DRIVER_LEGACY && IDF_TARGET_ESP32S31
+            default 2 if BRIDGE_DRIVER_LEGACY && (IDF_TARGET_ESP32S2 || IDF_TARGET_ESP32S3)
+            default 22 if BRIDGE_BOARD_P4_FUNC_C6
+            default 14 if BRIDGE_BOARD_P4X_FUNC_C5
             default 3 if IDF_TARGET_ESP32C2 || IDF_TARGET_ESP32C3 || IDF_TARGET_ESP32C6 || IDF_TARGET_ESP32C5
-            default 13 if IDF_TARGET_ESP32S31
+            default 22 if IDF_TARGET_ESP32C61
+            default 17 if IDF_TARGET_ESP32S2 || IDF_TARGET_ESP32S3
+            default 24 if IDF_TARGET_ESP32S31
             default 2
-            help
-                GPIO pin to use for handshake with other spi controller
 
         config ESP_SPI_GPIO_DATA_READY
             int "GPIO pin for data ready interrupt"
-            default 14 if IDF_TARGET_ESP32S31
+            default 14 if BRIDGE_DRIVER_LEGACY && IDF_TARGET_ESP32S31
+            default 23 if BRIDGE_BOARD_P4_FUNC_C6
+            default 13 if BRIDGE_BOARD_P4X_FUNC_C5
+            default 19 if IDF_TARGET_ESP32S31
             default 4
-            help
-                GPIO pin for indicating host that SPI slave has data to be read by host
 
         config SPI_CLK_MHZ
             int "SPI clock speed (MHz)"
+            depends on BRIDGE_DRIVER_LEGACY
             default 10 if IDF_TARGET_ESP32
             default 30
             help
-                Set the clock speed (MHz) of SPI interface.
+                Set the clock speed (MHz) reported to the legacy Linux SPI host.
+
+        config BRIDGE_SLAVE_SPI_GPIO_RESET
+            int "Slave GPIO pin for software reset (-1 = disabled)"
+            depends on BRIDGE_DRIVER_V3_1
+            default -1
+
+        config BRIDGE_SLAVE_SPI_DEASSERT_HS_ON_CS
+            bool "Deassert Handshake when SPI CS is deasserted"
+            depends on BRIDGE_DRIVER_V3_1
+            default y
+
+        config BRIDGE_SLAVE_SPI_CHECKSUM
+            bool "Enable SPI payload checksum"
+            depends on BRIDGE_DRIVER_V3_1
+            default y
 
         config ESP_SPI_TX_Q_SIZE
             int "ESP to Host SPI queue size"
             default 10 if IDF_TARGET_ESP32
+            default 10 if BRIDGE_DRIVER_V3_1 && IDF_TARGET_ESP32C2
             default 20
-            help
-                Smaller Tx queue sizes will reduce data throughput rates(ESP == SPI ==> Host)
 
         config ESP_SPI_RX_Q_SIZE
             int "Host to ESP SPI queue size"
             default 10 if IDF_TARGET_ESP32
+            default 10 if BRIDGE_DRIVER_V3_1 && IDF_TARGET_ESP32C2
             default 20
-            help
-                Smaller Rx queue sizes will reduce data throughput rates(ESP <== SPI == Host)
     endmenu
 
-    menu "SDIO Configuration"
-        depends on BRIDGE_EXTERNAL_NETIF_SDIO || BRIDGE_DATA_FORWARDING_NETIF_SDIO
+    # =====================================================================
+    # Slave (Coprocessor) SDIO Configuration
+    # =====================================================================
+    menu "SDIO Slave Configuration"
+        depends on (BRIDGE_DRIVER_LEGACY || BRIDGE_DRIVER_ROLE_SLAVE) && (BRIDGE_EXTERNAL_NETIF_SDIO || BRIDGE_DATA_FORWARDING_NETIF_SDIO)
+
+        choice BRIDGE_SLAVE_SDIO_MODE
+            prompt "SDIO datapath mode"
+            depends on BRIDGE_DRIVER_V3_1
+            default BRIDGE_SLAVE_SDIO_MODE_SW_AGGR
+            help
+                SW_AGGR: multi-frame aggregation (default in esp-hosted-mcu v3.1.0,
+                         required by v3.1.0 Linux SDIO kmod, also supported by P4 MCU host).
+                STREAM:  IDF hardware streaming batching (supported by P4 MCU host).
+                PACKET:  one frame per transfer (supported by P4 MCU host).
+
+            config BRIDGE_SLAVE_SDIO_MODE_SW_AGGR
+                bool "Software aggregation (SW_AGGR)"
+            config BRIDGE_SLAVE_SDIO_MODE_STREAM
+                bool "Stream (IDF hardware batching)"
+            config BRIDGE_SLAVE_SDIO_MODE_PACKET
+                bool "Packet (one frame per transfer)"
+        endchoice
+
+        choice BRIDGE_SLAVE_SDIO_SPEED
+            prompt "SDIO Bus Speed"
+            depends on BRIDGE_DRIVER_V3_1
+            default BRIDGE_SLAVE_SDIO_HIGH_SPEED
+
+            config BRIDGE_SLAVE_SDIO_DEFAULT_SPEED
+                bool "Default Speed (20 MHz)"
+            config BRIDGE_SLAVE_SDIO_HIGH_SPEED
+                bool "High Speed (40 MHz)"
+        endchoice
+
+        choice BRIDGE_SLAVE_SDIO_TIMING
+            prompt "SDIO Slave Timing"
+            depends on BRIDGE_DRIVER_V3_1
+            default BRIDGE_SLAVE_SDIO_PSEND_PSAMPLE
+
+            config BRIDGE_SLAVE_SDIO_PSEND_PSAMPLE
+                bool "Send at positive edge, sample at positive edge"
+            config BRIDGE_SLAVE_SDIO_NSEND_PSAMPLE
+                bool "Send at negative edge, sample at positive edge"
+            config BRIDGE_SLAVE_SDIO_PSEND_NSAMPLE
+                bool "Send at positive edge, sample at negative edge"
+            config BRIDGE_SLAVE_SDIO_NSEND_NSAMPLE
+                bool "Send at negative edge, sample at negative edge"
+        endchoice
+
+        config BRIDGE_SLAVE_SDIO_PIN_CMD
+            int "SDIO CMD GPIO (fixed by hardware)"
+            depends on BRIDGE_DRIVER_V3_1
+            default 15 if IDF_TARGET_ESP32
+            default 18 if IDF_TARGET_ESP32C6
+            default 25 if IDF_TARGET_ESP32C61
+            default 10 if IDF_TARGET_ESP32C5
+            default 18
+
+        config BRIDGE_SLAVE_SDIO_PIN_CLK
+            int "SDIO CLK GPIO (fixed by hardware)"
+            depends on BRIDGE_DRIVER_V3_1
+            default 14 if IDF_TARGET_ESP32
+            default 19 if IDF_TARGET_ESP32C6
+            default 26 if IDF_TARGET_ESP32C61
+            default 9 if IDF_TARGET_ESP32C5
+            default 19
+
+        config BRIDGE_SLAVE_SDIO_PIN_D0
+            int "SDIO D0 GPIO (fixed by hardware)"
+            depends on BRIDGE_DRIVER_V3_1
+            default 2 if IDF_TARGET_ESP32
+            default 20 if IDF_TARGET_ESP32C6
+            default 27 if IDF_TARGET_ESP32C61
+            default 8 if IDF_TARGET_ESP32C5
+            default 20
+
+        config BRIDGE_SLAVE_SDIO_PIN_D1
+            int "SDIO D1 GPIO (fixed by hardware)"
+            depends on BRIDGE_DRIVER_V3_1
+            default 4 if IDF_TARGET_ESP32
+            default 21 if IDF_TARGET_ESP32C6
+            default 28 if IDF_TARGET_ESP32C61
+            default 7 if IDF_TARGET_ESP32C5
+            default 21
+
+        config BRIDGE_SLAVE_SDIO_PIN_D2
+            int "SDIO D2 GPIO (fixed by hardware)"
+            depends on BRIDGE_DRIVER_V3_1
+            default 12 if IDF_TARGET_ESP32
+            default 22 if IDF_TARGET_ESP32C6 || IDF_TARGET_ESP32C61
+            default 14 if IDF_TARGET_ESP32C5
+            default 22
+
+        config BRIDGE_SLAVE_SDIO_PIN_D3
+            int "SDIO D3 GPIO (fixed by hardware)"
+            depends on BRIDGE_DRIVER_V3_1
+            default 13 if IDF_TARGET_ESP32
+            default 23 if IDF_TARGET_ESP32C6 || IDF_TARGET_ESP32C61
+            default 13 if IDF_TARGET_ESP32C5
+            default 23
+
+        config BRIDGE_SLAVE_SDIO_GPIO_RESET
+            int "Slave GPIO pin for software reset (-1 = disabled)"
+            depends on BRIDGE_DRIVER_V3_1
+            default -1
+
+        config BRIDGE_SLAVE_SDIO_TX_Q_SIZE
+            int "SDIO TX queue size"
+            depends on BRIDGE_DRIVER_V3_1
+            default 10 if IDF_TARGET_ESP32C61
+            default 20
+
+        config BRIDGE_SLAVE_SDIO_RX_Q_SIZE
+            int "SDIO RX queue size"
+            depends on BRIDGE_DRIVER_V3_1
+            default 10 if IDF_TARGET_ESP32C61
+            default 20
 
         config ESP_SDIO_CHECKSUM
-            bool "SDIO checksum ENABLE/DISABLE"
+            bool "Enable SDIO payload checksum"
             default n
-            help
-                ENABLE/DISABLE software SDIO checksum
+    endmenu
+
+    # =====================================================================
+    # MCU Host (Master) SPI Configuration
+    # =====================================================================
+    menu "SPI Host Configuration"
+        depends on BRIDGE_DRIVER_ROLE_HOST && (BRIDGE_EXTERNAL_NETIF_SPI || BRIDGE_DATA_FORWARDING_NETIF_SPI)
+
+        config BRIDGE_HOST_SPI_MODE
+            int "Host SPI mode (1, 2, or 3)"
+            range 1 3
+            default 3
+
+        config BRIDGE_HOST_SPI_CLK_MHZ
+            int "Host SPI clock speed (MHz)"
+            range 1 40
+            default 26 if BRIDGE_BOARD_P4_FUNC_C6 || BRIDGE_BOARD_P4X_FUNC_C5
+            default 20
+
+        config BRIDGE_HOST_SPI_MOSI_GPIO
+            int "Host SPI MOSI GPIO"
+            default 14 if BRIDGE_BOARD_P4_FUNC_C6 || BRIDGE_BOARD_P4X_FUNC_C5
+            default 8 if IDF_TARGET_ESP32P4
+            default 11
+
+        config BRIDGE_HOST_SPI_MISO_GPIO
+            int "Host SPI MISO GPIO"
+            default 15 if BRIDGE_BOARD_P4_FUNC_C6 || BRIDGE_BOARD_P4X_FUNC_C5
+            default 10 if IDF_TARGET_ESP32P4
+            default 13
+
+        config BRIDGE_HOST_SPI_CLK_GPIO
+            int "Host SPI CLK GPIO"
+            default 18 if BRIDGE_BOARD_P4_FUNC_C6 || BRIDGE_BOARD_P4X_FUNC_C5
+            default 9 if IDF_TARGET_ESP32P4
+            default 12
+
+        config BRIDGE_HOST_SPI_CS_GPIO
+            int "Host SPI CS GPIO"
+            default 19 if BRIDGE_BOARD_P4_FUNC_C6 || BRIDGE_BOARD_P4X_FUNC_C5
+            default 7 if IDF_TARGET_ESP32P4
+            default 10
+
+        config BRIDGE_HOST_SPI_HANDSHAKE_GPIO
+            int "Host SPI Handshake GPIO"
+            default 16 if BRIDGE_BOARD_P4_FUNC_C6 || BRIDGE_BOARD_P4X_FUNC_C5
+            default 6 if IDF_TARGET_ESP32P4
+            default 2
+
+        config BRIDGE_HOST_SPI_DATA_READY_GPIO
+            int "Host SPI Data Ready GPIO"
+            default 17 if BRIDGE_BOARD_P4_FUNC_C6 || BRIDGE_BOARD_P4X_FUNC_C5
+            default 11 if IDF_TARGET_ESP32P4
+            default 4
+
+        config BRIDGE_HOST_SPI_HS_ACTIVE_LOW
+            bool "Handshake GPIO is active low"
+            default n
+
+        config BRIDGE_HOST_SPI_DR_ACTIVE_LOW
+            bool "Data Ready GPIO is active low"
+            default n
+
+        config BRIDGE_HOST_SPI_TX_Q_SIZE
+            int "Host SPI TX queue size"
+            default 20
+
+        config BRIDGE_HOST_SPI_RX_Q_SIZE
+            int "Host SPI RX queue size"
+            default 20
+    endmenu
+
+    # =====================================================================
+    # MCU Host (Master) SDIO Configuration
+    # =====================================================================
+    menu "SDIO Host Configuration"
+        depends on BRIDGE_DRIVER_ROLE_HOST && (BRIDGE_EXTERNAL_NETIF_SDIO || BRIDGE_DATA_FORWARDING_NETIF_SDIO)
+
+        config BRIDGE_HOST_SDIO_SLOT
+            int "SDMMC Host Slot (0 or 1)"
+            range 0 1
+            default 1
+
+        config BRIDGE_HOST_SDIO_BUS_WIDTH
+            int "SDIO Bus Width (1 or 4)"
+            range 1 4
+            default 4
+
+        config BRIDGE_HOST_SDIO_CLK_KHZ
+            int "SDIO Clock Frequency (kHz)"
+            range 400 40000
+            default 40000
+
+        config BRIDGE_HOST_SDIO_PIN_CLK
+            int "Host SDIO CLK GPIO"
+            depends on SOC_SDMMC_USE_GPIO_MATRIX
+            default 18 if IDF_TARGET_ESP32P4
+            default 14
+
+        config BRIDGE_HOST_SDIO_PIN_CMD
+            int "Host SDIO CMD GPIO"
+            depends on SOC_SDMMC_USE_GPIO_MATRIX
+            default 19 if IDF_TARGET_ESP32P4
+            default 15
+
+        config BRIDGE_HOST_SDIO_PIN_D0
+            int "Host SDIO D0 GPIO"
+            depends on SOC_SDMMC_USE_GPIO_MATRIX
+            default 14 if IDF_TARGET_ESP32P4
+            default 2
+
+        config BRIDGE_HOST_SDIO_PIN_D1
+            int "Host SDIO D1 GPIO"
+            depends on SOC_SDMMC_USE_GPIO_MATRIX
+            default 15 if IDF_TARGET_ESP32P4
+            default 4
+
+        config BRIDGE_HOST_SDIO_PIN_D2
+            int "Host SDIO D2 GPIO"
+            depends on SOC_SDMMC_USE_GPIO_MATRIX && BRIDGE_HOST_SDIO_BUS_WIDTH = 4
+            default 16 if IDF_TARGET_ESP32P4
+            default 12
+
+        config BRIDGE_HOST_SDIO_PIN_D3
+            int "Host SDIO D3 GPIO"
+            depends on SOC_SDMMC_USE_GPIO_MATRIX && BRIDGE_HOST_SDIO_BUS_WIDTH = 4
+            default 17 if IDF_TARGET_ESP32P4
+            default 13
+
+        config BRIDGE_HOST_SDIO_TX_Q_SIZE
+            int "Host SDIO TX queue size"
+            default 20
+
+        config BRIDGE_HOST_SDIO_RX_Q_SIZE
+            int "Host SDIO RX queue size"
+            default 20
+
+        config BRIDGE_HOST_SDIO_USE_MEMPOOL
+            bool "Use mempool for Host SDIO buffers"
+            default y
+
+        config BRIDGE_HOST_SDIO_PWR_CTRL_LDO
+            bool "Power SDIO IO via internal LDO (ESP32-P4)"
+            depends on SOC_SDMMC_IO_POWER_EXTERNAL
+            default y if IDF_TARGET_ESP32P4
+            default n
+
+        config BRIDGE_HOST_SDIO_PWR_CTRL_LDO_ID
+            int "Internal LDO channel ID for SDIO IO"
+            depends on BRIDGE_HOST_SDIO_PWR_CTRL_LDO
+            default 4
+    endmenu
+
+    menu "Host Slave-Reset Configuration"
+        depends on BRIDGE_DRIVER_ROLE_HOST
+
+        config BRIDGE_HOST_RESET_GPIO
+            int "Host GPIO connected to Slave EN/Reset (-1 = disabled)"
+            default 54 if BRIDGE_BOARD_P4_FUNC_C6 || BRIDGE_BOARD_P4X_FUNC_C5 || IDF_TARGET_ESP32P4
+            default -1
+
+        config BRIDGE_HOST_RESET_SETTLE_MS
+            int "Post-reset settle delay (ms)"
+            range 100 5000
+            default 1500
     endmenu
 
     config EXAMPLE_HCI_UART_BAUDRATE
         int "UART Baudrate for HCI: Only applicable for ESP32-C3/ESP32-S3"
         range 115200 921600
+        depends on BRIDGE_DRIVER_LEGACY || BRIDGE_DRIVER_ROLE_SLAVE
         depends on IDF_TARGET_ESP32C3 || IDF_TARGET_ESP32S3 || IDF_TARGET_ESP32C2 || IDF_TARGET_ESP32C6 || IDF_TARGET_ESP32C5
         depends on BT_CTRL_HCI_MODE_UART_H4
         default 921600
-        help
-            UART Baudrate for HCI over ESP32C2/C3/C6/S3. Please use standard baudrate.
 
     config ESP_DEFAULT_TASK_STACK_SIZE
-        int "ESP-Hosted task stack size"
+        int "Bridge transport task stack size"
         default 4096
-        help
-            Default task size of ESP-Hosted tasks
 
     config ESP_DEFAULT_TASK_PRIO
-        int "ESP-Hosted task priority"
+        int "Bridge transport task priority"
         default 22
-        help
-            Default task priority of ESP-Hosted tasks
 
     config ESP_CACHE_MALLOC
         bool "Cache allocated memory like mempool - helps to reduce malloc calls"
         default y
-        help
-            Cache allocated memory - reduces number of malloc calls
 
     menu "Enable Debug logs"
         config ESP_SERIAL_DEBUG
             bool "Debug Serial driver data path"
             default n
-            help
-                Enable/disable debug prints in serial driver data path
 
         config ESP_WLAN_DEBUG
             bool "Debug Wlan driver data path"
             default n
-            help
-                Enable/disable debug prints in wlan driver data path
 
         config BRIDGE_BT_ENABLED
-            bool "Enable Bluetooth driver"
+            bool "Enable Bluetooth driver (Slave only)"
+            depends on BRIDGE_DRIVER_LEGACY || BRIDGE_DRIVER_ROLE_SLAVE
             default n
-            help
-                Enable/disable debug prints in Bluetooth driver data path
 
         config ESP_BT_DEBUG
             depends on BRIDGE_BT_ENABLED
             bool "Debug Bluetooth driver data path"
             default n
-            help
-                Enable/disable debug prints in Bluetooth driver data path
     endmenu
 endmenu

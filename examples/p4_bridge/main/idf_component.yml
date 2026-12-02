@@ -1,0 +1,7 @@
+dependencies:
+  idf:
+    version: ">=5.5.3"
+  espressif/iot_bridge:
+    version: "*"
+    # Please comment the following line, if this example is installed by idf.py create-project-from-example.
+    override_path: "../../../components/iot_bridge"

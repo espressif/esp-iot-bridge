@@ -535,7 +535,13 @@ static bool esp_bridge_netif_mac_is_used(uint8_t mac[6])
 esp_err_t esp_bridge_netif_request_mac(uint8_t *mac)
 {
     uint8_t netif_mac[6] = { 0 };
+#if CONFIG_SOC_WIFI_SUPPORTED
     esp_read_mac(netif_mac, ESP_MAC_WIFI_STA);
+#elif CONFIG_SOC_EMAC_SUPPORTED
+    esp_read_mac(netif_mac, ESP_MAC_ETH);
+#else
+    esp_read_mac(netif_mac, ESP_MAC_EFUSE_FACTORY);
+#endif
 
     while (1) {
         if (!esp_bridge_netif_mac_is_used(netif_mac)) {
@@ -1132,7 +1138,8 @@ void esp_bridge_create_all_netif(void)
 #endif
 
 #if defined(CONFIG_BRIDGE_EXTERNAL_NETIF_SPI)
-    uint8_t spi_mac[6] = {0x1, 0x2, 0x3, 0x4, 0x5, 0x6};
+    uint8_t spi_mac[6] = {0};
+    esp_bridge_netif_request_mac(spi_mac);
     esp_bridge_create_spi_netif(NULL, spi_mac, false, false);
 #endif
 
@@ -1141,7 +1148,8 @@ void esp_bridge_create_all_netif(void)
 #endif
 
 #if defined(CONFIG_BRIDGE_EXTERNAL_NETIF_SDIO)
-    uint8_t sdio_mac[6] = {0x7, 0x8, 0x9, 0xa, 0xb, 0xc};
+    uint8_t sdio_mac[6] = {0};
+    esp_bridge_netif_request_mac(sdio_mac);
     esp_bridge_create_sdio_netif(NULL, sdio_mac, false, false);
 #endif
 

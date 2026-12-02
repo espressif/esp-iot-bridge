@@ -79,7 +79,13 @@ static void esp_bridge_usb_init(void)
     tinyusb_net_config_t net_config = {
         .on_recv_callback = usb_recv_callback,
     };
+#if CONFIG_SOC_WIFI_SUPPORTED
     esp_read_mac(net_config.mac_addr, ESP_MAC_WIFI_STA);
+#elif CONFIG_SOC_EMAC_SUPPORTED
+    esp_read_mac(net_config.mac_addr, ESP_MAC_ETH);
+#else
+    esp_read_mac(net_config.mac_addr, ESP_MAC_EFUSE_FACTORY);
+#endif
     uint8_t *mac = net_config.mac_addr;
     ESP_LOGI(TAG, "Network interface HW address: %02x:%02x:%02x:%02x:%02x:%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
     ESP_ERROR_CHECK(tinyusb_net_init(&net_config));

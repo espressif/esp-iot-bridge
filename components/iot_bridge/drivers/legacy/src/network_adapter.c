@@ -17,6 +17,7 @@
 #include "xtensa/core-macros.h"
 #endif
 #include "esp_private/wifi.h"
+#include "wifi_dongle_adapter.h"
 #include "interface.h"
 #include "network_adapter.h"
 
@@ -451,6 +452,11 @@ esp_err_t esp_bridge_network_card_reset(void)
     ESP_LOGW(TAG, "Up Nic");
 
     return ESP_OK;
+}
+
+void esp_bridge_network_adapter_register_link_cb(bridge_link_change_cb_t cb)
+{
+    (void)cb;
 }
 
 void network_adapter_driver_init(void)

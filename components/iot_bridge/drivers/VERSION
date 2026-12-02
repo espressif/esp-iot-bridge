@@ -1,2 +1,6 @@
-version
-master: 479e76e
+The SPI and SDIO transport drivers provide two selectable versions via Kconfig:
+  - v3.1.0 (default, CONFIG_BRIDGE_DRIVER_V3_1): ported from esp-hosted-mcu
+    tag: v3.1.0
+    commit: 235aca95
+  - Legacy (CONFIG_BRIDGE_DRIVER_LEGACY): original esp-hosted-fg slave driver
+    see drivers/legacy/VERSION (master: 479e76e)

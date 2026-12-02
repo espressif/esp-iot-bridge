@@ -3,7 +3,12 @@ set(requires "esp_event" "esp_eth" "esp_netif" "esp_wifi" "esp_timer" "nvs_flash
 set(include_dirs "include")
 
 if("${IDF_VERSION_MAJOR}.${IDF_VERSION_MINOR}.${IDF_VERSION_PATCH}" VERSION_GREATER_EQUAL "5.4.0")
-    list(APPEND requires "esp_driver_gpio" "esp_driver_sdio")
+    list(APPEND requires "esp_driver_gpio" "esp_driver_sdio" "esp_driver_spi")
+    if (CONFIG_BRIDGE_DRIVER_ROLE_HOST AND (CONFIG_BRIDGE_EXTERNAL_NETIF_SDIO OR CONFIG_BRIDGE_DATA_FORWARDING_NETIF_SDIO))
+        list(APPEND requires "esp_driver_sdmmc" "sdmmc")
+    endif()
+elseif (CONFIG_BRIDGE_DRIVER_ROLE_HOST AND (CONFIG_BRIDGE_EXTERNAL_NETIF_SDIO OR CONFIG_BRIDGE_DATA_FORWARDING_NETIF_SDIO))
+    list(APPEND requires "driver" "sdmmc")
 endif()
 
 if (CONFIG_BRIDGE_EXTERNAL_NETIF_STATION OR CONFIG_BRIDGE_DATA_FORWARDING_NETIF_SOFTAP)
@@ -41,6 +46,8 @@ endif()
 
 if ("${IDF_TARGET}" STREQUAL "esp32s2" OR "${IDF_TARGET}" STREQUAL "esp32s3" OR "${IDF_TARGET}" STREQUAL "esp32s31")
     list(APPEND requires "esp_modem_usb_dte" "esp_tinyusb")
+elseif ("${IDF_TARGET}" STREQUAL "esp32p4")
+    list(APPEND requires "esp_tinyusb")
 endif()
 
 idf_component_register(SRCS "${srcs}"

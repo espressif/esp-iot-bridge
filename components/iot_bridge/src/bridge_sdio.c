@@ -52,6 +52,24 @@ static esp_err_t sdio_netif_dhcp_status_change_cb(esp_ip_addr_t *ip_info)
     return esp_bridge_network_card_reset();
 }
 
+static void sdio_link_change_cb(bool link_down)
+{
+    if (!sdio_netif[IOT_BRIDGE_NETIF_WAN] || network_adapter_netif != sdio_netif[IOT_BRIDGE_NETIF_WAN]) {
+        return;
+    }
+
+    if (link_down == NIC_LINK_DOWN) {
+        ESP_LOGW(TAG, "SDIO link down, stopping DHCPC");
+        esp_netif_dhcpc_stop(sdio_netif[IOT_BRIDGE_NETIF_WAN]);
+        esp_netif_down(sdio_netif[IOT_BRIDGE_NETIF_WAN]);
+    } else {
+        ESP_LOGI(TAG, "SDIO link up, starting DHCPC");
+        esp_netif_up(sdio_netif[IOT_BRIDGE_NETIF_WAN]);
+        esp_netif_dhcpc_start(sdio_netif[IOT_BRIDGE_NETIF_WAN]);
+    }
+    esp_bridge_dns_resync_post();
+}
+
 static void esp_bridge_network_adapter_init(void)
 {
     if (network_adapter_initialized) {
@@ -59,6 +77,7 @@ static void esp_bridge_network_adapter_init(void)
         return;
     }
 
+    esp_bridge_network_adapter_register_link_cb(sdio_link_change_cb);
     network_adapter_driver_init();
     network_adapter_initialized = true;
     ESP_LOGI(TAG, "Network Adapter initialization success");
@@ -369,6 +388,13 @@ esp_netif_t* esp_bridge_create_sdio_netif(esp_netif_ip_info_t* ip_info, uint8_t 
 
     esp_netif_t* netif = esp_bridge_create_netif(&sdio_config, ip_info, mac, enable_dhcps);
     if (netif) {
+        if (data_forwarding) {
+            sdio_netif[IOT_BRIDGE_NETIF_LAN] = netif;
+        } else {
+            sdio_netif[IOT_BRIDGE_NETIF_WAN] = netif;
+        }
+        network_adapter_netif = netif;
+
         esp_bridge_network_adapter_init();
         esp_netif_up(netif);
 
@@ -379,20 +405,17 @@ esp_netif_t* esp_bridge_create_sdio_netif(esp_netif_ip_info_t* ip_info, uint8_t 
 #if CONFIG_LWIP_IPV4_NAPT
             esp_netif_napt_enable(netif);
 #endif
-            sdio_netif[IOT_BRIDGE_NETIF_LAN] = netif;
         } else {
             esp_bridge_netif_list_add(netif, NULL, NULL);
-            sdio_netif[IOT_BRIDGE_NETIF_WAN] = netif;
         }
 
         if (enable_dhcps) {
             esp_netif_dhcps_start(netif);
         } else {
-            esp_netif_dhcpc_start(netif);
             esp_event_handler_instance_register(IP_EVENT, IP_EVENT_SDIO_GOT_IP, &sdio_got_ip_handler, NULL, NULL);
+            esp_netif_dhcpc_start(netif);
         }
     }
 
-    network_adapter_netif = netif;
     return netif;
 }

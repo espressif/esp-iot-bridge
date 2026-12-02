@@ -9,9 +9,15 @@
 ### Supported Socs
 
 - ESP32-S31 ([edc4a91](https://github.com/espressif/esp-iot-bridge/commit/edc4a91d7e6d6af845599c3ce2712f2a1c94622a))
+- ESP32-P4 (SPI/SDIO MCU Host, Ethernet, USB TinyUSB)
+
+### Breaking Change
+
+- **SPI / SDIO Transport Driver (`esp-hosted-mcu` v3.1.0 vs Legacy)**: Added the `esp-hosted-mcu` v3.1.0 SPI/SDIO transport driver (supporting both Slave and MCU Host roles) and set it as the Kconfig default (`CONFIG_BRIDGE_DRIVER_V3_1=y`). The original `esp-hosted-fg` slave driver is retained and selectable via Kconfig (`Bridge Configuration -> Bridge Driver Configuration -> SPI/SDIO Driver Version -> Legacy`, `CONFIG_BRIDGE_DRIVER_LEGACY=y`). **Important: The new v3.1.0 driver and the legacy driver are NOT compatible. If you upgrade to the new driver, both the Slave and the Host (Host MCU or Linux Host) MUST upgrade their drivers together. If you only want to upgrade `iot_bridge` while keeping the old driver, select `CONFIG_BRIDGE_DRIVER_LEGACY=y` in menuconfig (and use `examples/spi_and_sdio_host/legacy` for Linux hosts).**
 
 ### Feature
 
+- feat(drivers): Add `esp-hosted-mcu` v3.1.0 SPI/SDIO transport driver (Slave and MCU Host roles) while keeping the legacy SPI/SDIO slave driver selectable via Kconfig (`CONFIG_BRIDGE_DRIVER_V3_1` default, `CONFIG_BRIDGE_DRIVER_LEGACY` optional)
 - feat(Kconfig): Add route priority options for the Wi-Fi station, Ethernet, SPI and SDIO external netifs ([5e16a8a](https://github.com/espressif/esp-iot-bridge/commit/5e16a8a9d49974cf39f7ba96d2db3ad8c0e41aa4))
 - feat(bridge_common): With `CONFIG_ESP_NETIF_SET_DNS_PER_DEFAULT_NETIF` (implied by `CONFIG_BRIDGE_ENABLE`), the DNS of the data forwarding netifs follows the current default netif when multiple external netifs are used, and is re-synchronized on link up/down of the external netifs ([5e16a8a](https://github.com/espressif/esp-iot-bridge/commit/5e16a8a9d49974cf39f7ba96d2db3ad8c0e41aa4))
 - feat(wifi_prov_mgr, web_server): Update the components to adapt to ESP-IDF v6.0 ([b943409](https://github.com/espressif/esp-iot-bridge/commit/b9434097ec4eb22fa5bd967e4cf7298d1d7fd5c9))
@@ -23,6 +29,11 @@
 - fix: Reject /31 subnet mask in net segment prefix validation, and stop dhcps before restoring the old IP info if dhcps_start fails ([27da3ea](https://github.com/espressif/esp-iot-bridge/commit/27da3ea197bca11a909dbd858381e95da0cc4fc8))
 - fix: Fixed `esp_bridge_netif_set_net_segment_ip_prefix()` rejecting valid single-segment network prefixes (e.g. 10.10.123.0/24) and added error logs when prefix validation fails ([68ed75b](https://github.com/espressif/esp-iot-bridge/commit/68ed75b2df4d6d7f1b7075f7b520e3010fb4e26c))
 - fix: Enforce LF line endings for patch files on Windows ([9d5574a](https://github.com/espressif/esp-iot-bridge/commit/9d5574acb6346038e9ebc686114bb7d7131a13dc))
+
+### Examples
+
+- Add `examples/p4_bridge` example demonstrating ESP32-P4 as SPI/SDIO Host WAN forwarding to Ethernet/USB LAN
+- Update `examples/spi_and_sdio_host` Linux host driver to `esp-hosted-mcu` v3.1.0 and retain the legacy Linux host driver under `examples/spi_and_sdio_host/legacy`
 
 ### Chore
 
