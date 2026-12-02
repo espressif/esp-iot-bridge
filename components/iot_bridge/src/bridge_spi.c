@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2022-2025 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2022-2026 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -296,6 +296,7 @@ static void spi_got_ip_handler(void *arg, esp_event_base_t event_base,
                                int32_t event_id, void *event_data)
 {
     ip_event_got_ip_t *event = (ip_event_got_ip_t*)event_data;
+    esp_bridge_netif_network_segment_conflict_update(event->esp_netif);
     esp_bridge_dns_sync(event->esp_netif);
     ESP_LOGI(TAG, "SPI connected with IP Address:" IPSTR, IP2STR(&event->ip_info.ip));
 }

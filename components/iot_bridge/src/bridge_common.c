@@ -129,7 +129,7 @@ esp_err_t _esp_bridge_netif_list_add(esp_netif_t *netif, dns_change_cb_t dns_cha
     }
 
     // not found, create a new
-    new = (bridge_netif_t *)malloc(sizeof(bridge_netif_t));
+    new = (bridge_netif_t *)calloc(1, sizeof(bridge_netif_t));
 
     if (new == NULL) {
         ESP_LOGE(TAG, "netif list add fail");
@@ -140,6 +140,7 @@ esp_err_t _esp_bridge_netif_list_add(esp_netif_t *netif, dns_change_cb_t dns_cha
     new->netif = netif;
     new->dns_change_cb = dns_change_cb;
     new->dhcps_change_cb = dhcps_change_cb;
+    new->conflict_check = true;
     new->next = NULL;
 
     if (tail == NULL) { // the first one
@@ -917,8 +918,9 @@ esp_err_t esp_bridge_load_ip_info_from_nvs(const char *name, esp_netif_ip_info_t
     if (err != ESP_OK) {
         ESP_LOGD("NVS", "Failed to read conflict_check from NVS");
         *conflict_check = true;
+    } else {
+        *conflict_check = value;
     }
-    *conflict_check = value;
     free(conflict_check_name);
 
     nvs_close(nvs_handle);

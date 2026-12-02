@@ -7,7 +7,7 @@ documentation:
 issues: https://github.com/espressif/esp-iot-bridge/issues
 dependencies:
   idf: '>=5.3'
-  espressif/cmake_utilities: 0.*
+  espressif/cmake_utilities: 1.*
   espressif/esp_modem:
     version: 2.*
     rules:
@@ -17,7 +17,7 @@ dependencies:
     rules:
     - if: target in [esp32s2, esp32s3, esp32s31]
   espressif/esp_tinyusb:
-    version: 2.*
+    version: 3.*
     rules:
     - if: target in [esp32s2, esp32s3, esp32s31, esp32p4]
   espressif/ethernet_init:
