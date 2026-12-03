@@ -1,0 +1,4 @@
+# Overlay preset: SDIO Host WAN (4-bit 40 MHz) + Ethernet LAN on ESP32-P4
+# Usage: idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.sdio" build
+CONFIG_BRIDGE_EXTERNAL_NETIF_SPI=n
+CONFIG_BRIDGE_EXTERNAL_NETIF_SDIO=y

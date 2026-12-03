@@ -129,7 +129,7 @@ esp_err_t _esp_bridge_netif_list_add(esp_netif_t *netif, dns_change_cb_t dns_cha
     }
 
     // not found, create a new
-    new = (bridge_netif_t *)malloc(sizeof(bridge_netif_t));
+    new = (bridge_netif_t *)calloc(1, sizeof(bridge_netif_t));
 
     if (new == NULL) {
         ESP_LOGE(TAG, "netif list add fail");
@@ -140,6 +140,7 @@ esp_err_t _esp_bridge_netif_list_add(esp_netif_t *netif, dns_change_cb_t dns_cha
     new->netif = netif;
     new->dns_change_cb = dns_change_cb;
     new->dhcps_change_cb = dhcps_change_cb;
+    new->conflict_check = true;
     new->next = NULL;
 
     if (tail == NULL) { // the first one
@@ -535,7 +536,13 @@ static bool esp_bridge_netif_mac_is_used(uint8_t mac[6])
 esp_err_t esp_bridge_netif_request_mac(uint8_t *mac)
 {
     uint8_t netif_mac[6] = { 0 };
+#if CONFIG_SOC_WIFI_SUPPORTED
     esp_read_mac(netif_mac, ESP_MAC_WIFI_STA);
+#elif CONFIG_SOC_EMAC_SUPPORTED
+    esp_read_mac(netif_mac, ESP_MAC_ETH);
+#else
+    esp_read_mac(netif_mac, ESP_MAC_EFUSE_FACTORY);
+#endif
 
     while (1) {
         if (!esp_bridge_netif_mac_is_used(netif_mac)) {
@@ -911,8 +918,9 @@ esp_err_t esp_bridge_load_ip_info_from_nvs(const char *name, esp_netif_ip_info_t
     if (err != ESP_OK) {
         ESP_LOGD("NVS", "Failed to read conflict_check from NVS");
         *conflict_check = true;
+    } else {
+        *conflict_check = value;
     }
-    *conflict_check = value;
     free(conflict_check_name);
 
     nvs_close(nvs_handle);
@@ -1132,7 +1140,8 @@ void esp_bridge_create_all_netif(void)
 #endif
 
 #if defined(CONFIG_BRIDGE_EXTERNAL_NETIF_SPI)
-    uint8_t spi_mac[6] = {0x1, 0x2, 0x3, 0x4, 0x5, 0x6};
+    uint8_t spi_mac[6] = {0};
+    esp_bridge_netif_request_mac(spi_mac);
     esp_bridge_create_spi_netif(NULL, spi_mac, false, false);
 #endif
 
@@ -1141,7 +1150,8 @@ void esp_bridge_create_all_netif(void)
 #endif
 
 #if defined(CONFIG_BRIDGE_EXTERNAL_NETIF_SDIO)
-    uint8_t sdio_mac[6] = {0x7, 0x8, 0x9, 0xa, 0xb, 0xc};
+    uint8_t sdio_mac[6] = {0};
+    esp_bridge_netif_request_mac(sdio_mac);
     esp_bridge_create_sdio_netif(NULL, sdio_mac, false, false);
 #endif
 

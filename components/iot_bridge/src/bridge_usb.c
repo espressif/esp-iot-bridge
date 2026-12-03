@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2022 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2022-2026 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -26,11 +26,13 @@
 #include "esp_mac.h"
 #include "esp_netif.h"
 #include "esp_netif_net_stack.h"
+#include "esp_timer.h"
 
 #include "esp_bridge_internal.h"
 #include "tinyusb.h"
 #include "tinyusb_default_config.h"
 #include "tinyusb_net.h"
+#include "device/usbd_pvt.h"
 
 #if CFG_TUD_BTH
 #error "USB BTH is not supported"
@@ -40,20 +42,44 @@
 #define IFNAME0 'u'
 #define IFNAME1 's'
 
+#define BRIDGE_USB_LINK_RESET_DELAY_US (500 * 1000)
+
 static const char* TAG = "bridge_usb";
 
 esp_netif_t* usb_netif;
 
+#if CONFIG_TINYUSB_NET_MODE_ECM_RNDIS || CONFIG_TINYUSB_NET_MODE_NCM
+static uint8_t s_usb_port = 0;
+static esp_timer_handle_t s_usb_link_up_timer = NULL;
+
+static void usb_set_link_state_cb(void *arg)
+{
+    bool is_up = (bool)(uintptr_t)arg;
+    if (tud_inited()) {
+        tud_network_link_state(s_usb_port, is_up);
+    }
+}
+
+static void usb_link_up_timer_cb(void *arg)
+{
+    (void)arg;
+    usbd_defer_func(usb_set_link_state_cb, (void *)(uintptr_t)true, false);
+}
+#endif
+
 static esp_err_t esp_bridge_usb_reset(void)
 {
-#if CONFIG_TINYUSB_NET_MODE_ECM_RNDIS
-    if (tud_connected()) {
-        tud_network_link_state(0, false);
-        tud_network_link_state(0, true);
+#if CONFIG_TINYUSB_NET_MODE_ECM_RNDIS || CONFIG_TINYUSB_NET_MODE_NCM
+    if (s_usb_link_up_timer && tud_mounted()) {
+        if (!esp_timer_is_active(s_usb_link_up_timer)) {
+            usbd_defer_func(usb_set_link_state_cb, (void *)(uintptr_t)false, false);
+        }
+        esp_timer_stop(s_usb_link_up_timer);
+        esp_timer_start_once(s_usb_link_up_timer, BRIDGE_USB_LINK_RESET_DELAY_US);
     }
 #else
     ESP_LOGE(TAG, "You need to reset the USB Nic to get the new IP");
-    ESP_LOGE(TAG, "If you want automatic reset, please use USB CDC-ECM");
+    ESP_LOGE(TAG, "If you want automatic reset, please use USB CDC-ECM or CDC-NCM");
 #endif
     return ESP_OK;
 }
@@ -75,11 +101,33 @@ static void esp_bridge_usb_init(void)
     ESP_LOGI(TAG, "USB device initialization");
     const tinyusb_config_t tusb_cfg = TINYUSB_DEFAULT_CONFIG();
     ESP_ERROR_CHECK(tinyusb_driver_install(&tusb_cfg));
+#if CONFIG_TINYUSB_NET_MODE_ECM_RNDIS || CONFIG_TINYUSB_NET_MODE_NCM
+    s_usb_port = (uint8_t)tusb_cfg.port;
+    if (!s_usb_link_up_timer) {
+        const esp_timer_create_args_t timer_args = {
+            .callback = usb_link_up_timer_cb,
+            .name = "usb_link_up",
+        };
+        ESP_ERROR_CHECK(esp_timer_create(&timer_args, &s_usb_link_up_timer));
+    }
+#endif
 
     tinyusb_net_config_t net_config = {
         .on_recv_callback = usb_recv_callback,
     };
-    esp_read_mac(net_config.mac_addr, ESP_MAC_WIFI_STA);
+    const uint8_t zero_mac[6] = { 0 };
+    if (!usb_netif || esp_netif_get_mac(usb_netif, net_config.mac_addr) != ESP_OK ||
+            memcmp(net_config.mac_addr, zero_mac, sizeof(zero_mac)) == 0) {
+#if CONFIG_SOC_WIFI_SUPPORTED
+        esp_read_mac(net_config.mac_addr, ESP_MAC_WIFI_STA);
+#elif CONFIG_SOC_EMAC_SUPPORTED
+        esp_read_mac(net_config.mac_addr, ESP_MAC_ETH);
+#else
+        esp_read_mac(net_config.mac_addr, ESP_MAC_EFUSE_FACTORY);
+#endif
+    }
+    net_config.mac_addr[0] = (net_config.mac_addr[0] | 0x02) & ~0x01;
+    net_config.mac_addr[5] ^= 0x01;
     uint8_t *mac = net_config.mac_addr;
     ESP_LOGI(TAG, "Network interface HW address: %02x:%02x:%02x:%02x:%02x:%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
     ESP_ERROR_CHECK(tinyusb_net_init(&net_config));
@@ -325,6 +373,7 @@ esp_netif_t* esp_bridge_create_usb_netif(esp_netif_ip_info_t* ip_info, uint8_t m
 
     esp_netif_t* netif = esp_bridge_create_netif(&usb_config, ip_info, mac, enable_dhcps);
     if (netif) {
+        usb_netif = netif;
         esp_bridge_usb_init();
         esp_bridge_netif_list_add(netif, usb_netif_dhcp_status_change_cb, usb_netif_dhcp_status_change_cb);
         if (data_forwarding) {
@@ -336,7 +385,6 @@ esp_netif_t* esp_bridge_create_usb_netif(esp_netif_ip_info_t* ip_info, uint8_t m
         }
     }
 
-    usb_netif = netif;
     return netif;
 }
 

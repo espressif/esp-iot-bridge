@@ -35,6 +35,13 @@ examples/4g_nic:
   enable: *targets_without_c61
   disable: *idf_version_rules
 
+examples/p4_bridge:
+  enable:
+    - if: IDF_TARGET == "esp32p4"
+  disable:
+    - if: IDF_VERSION < "5.5.3"
+      reason: p4_bridge uses esp-hosted-mcu v3.1.0 host driver (SPI_TRANS_DMA_USE_PSRAM), supported from IDF v5.5.3
+
 examples/wireless_nic:
   enable: *targets_without_c61
   disable:
@@ -42,8 +49,10 @@ examples/wireless_nic:
       reason: esp32c5 and esp32c61 are supported from IDF v5.5.2
     - if: IDF_TARGET == "esp32s31" and IDF_VERSION < "6.1.0"
       reason: esp32s31 is supported from IDF v6.1
-    - if: CONFIG_NAME in ["sdio_fwd", "sdio_eth"] and IDF_TARGET != "esp32"
+    - if: CONFIG_NAME in ["sdio_fwd", "sdio_eth", "legacy_sdio"] and IDF_TARGET != "esp32"
       reason: CI coverage choice, Kconfig also allows SDIO on esp32c6 and esp32c5
+    - if: CONFIG_NAME == "legacy_spi" and IDF_TARGET != "esp32c6"
+      reason: CI coverage choice for legacy SPI slave driver
     - if: CONFIG_NAME == "eth_spi" and IDF_TARGET == "esp32"
       reason: CI coverage choice, esp32 builds the SDIO variants instead
     - if: CONFIG_NAME == "spi_modem_ble" and IDF_TARGET not in ["esp32c2", "esp32c3", "esp32c6", "esp32c5"]

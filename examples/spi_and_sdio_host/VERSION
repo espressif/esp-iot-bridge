@@ -1,2 +1,3 @@
-version
-master: 479e76e
+The Linux host SPI and SDIO kernel module is ported from esp-hosted-mcu:
+  tag: v3.1.0
+  commit: 235aca95

@@ -30,6 +30,7 @@ menu "Bridge Configuration"
     menu "The interface used to connect to the external network"
         config BRIDGE_EXTERNAL_NETIF_STATION
             bool "Use Wi-Fi station interface to connect to the external network"
+            depends on SOC_WIFI_SUPPORTED
             default y
 
         config BRIDGE_STATION_CANCEL_AUTO_CONNECT_WHEN_DISCONNECTED
@@ -58,7 +59,7 @@ menu "Bridge Configuration"
         config BRIDGE_EXTERNAL_NETIF_SDIO
             depends on !BRIDGE_EXTERNAL_NETIF_SPI
             bool "Use SDIO interface to connect to the external network"
-            depends on IDF_TARGET_ESP32 || IDF_TARGET_ESP32C6 || IDF_TARGET_ESP32C5
+            depends on IDF_TARGET_ESP32 || IDF_TARGET_ESP32C6 || IDF_TARGET_ESP32C5 || IDF_TARGET_ESP32C61 || IDF_TARGET_ESP32S3 || IDF_TARGET_ESP32P4
             default n
             help
                 "NETIF_SDIO" cannot be enabled simultaneously with "NETIF_SPI".
@@ -99,6 +100,7 @@ menu "Bridge Configuration"
     menu "The interface used to provide network data forwarding for other devices"
         config BRIDGE_DATA_FORWARDING_NETIF_SOFTAP
             bool "Use Wi-Fi SoftAP interface to provide network data forwarding for other devices"
+            depends on SOC_WIFI_SUPPORTED
             default y
 
             menu "BRIDGE_CUSTOM_SOFTAP is enabled, please configure SoftAP in \"By custom SoftAP menu\""
@@ -148,7 +150,7 @@ menu "Bridge Configuration"
 
         config BRIDGE_DATA_FORWARDING_NETIF_USB
             bool "Use USB interface to provide network data forwarding for other devices"
-            depends on IDF_TARGET_ESP32S2 || IDF_TARGET_ESP32S3 || IDF_TARGET_ESP32S31
+            depends on IDF_TARGET_ESP32S2 || IDF_TARGET_ESP32S3 || IDF_TARGET_ESP32S31 || IDF_TARGET_ESP32P4
             select TINYUSB
             select TINYUSB_NET_ENABLED
             default n
@@ -172,7 +174,7 @@ menu "Bridge Configuration"
         config BRIDGE_DATA_FORWARDING_NETIF_SDIO
             depends on !BRIDGE_EXTERNAL_NETIF_SPI && !BRIDGE_DATA_FORWARDING_NETIF_SPI
             bool "Use SDIO interface to provide network data forwarding for other devices"
-            depends on IDF_TARGET_ESP32 || IDF_TARGET_ESP32C6 || IDF_TARGET_ESP32C5
+            depends on IDF_TARGET_ESP32 || IDF_TARGET_ESP32C6 || IDF_TARGET_ESP32C5 || IDF_TARGET_ESP32C61 || IDF_TARGET_ESP32S3 || IDF_TARGET_ESP32P4
             default n
             help
                 "NETIF_SDIO" cannot be enabled simultaneously with "NETIF_SPI".
@@ -205,6 +207,7 @@ menu "Bridge Configuration"
         default 30 if IDF_TARGET_ESP32C5 || IDF_TARGET_ESP32C6
         default 24 if IDF_TARGET_ESP32C61
         default 61 if IDF_TARGET_ESP32S31
+        default 54 if IDF_TARGET_ESP32P4
         default 46 if IDF_TARGET_ESP32S2
         default 48 if IDF_TARGET_ESP32S3
 
@@ -217,13 +220,13 @@ menu "Bridge Configuration"
 
         choice BRIDGE_ETHERNET_TYPE
             prompt "Ethernet Type"
-            default BRIDGE_USE_INTERNAL_ETHERNET if IDF_TARGET_ESP32
-            default BRIDGE_USE_SPI_ETHERNET if !IDF_TARGET_ESP32
+            default BRIDGE_USE_INTERNAL_ETHERNET if IDF_TARGET_ESP32 || IDF_TARGET_ESP32P4
+            default BRIDGE_USE_SPI_ETHERNET if !IDF_TARGET_ESP32 && !IDF_TARGET_ESP32P4
             help
                 Select which kind of Ethernet will be used in the ESP-Bridge.
 
             config BRIDGE_USE_INTERNAL_ETHERNET
-                depends on IDF_TARGET_ESP32
+                depends on IDF_TARGET_ESP32 || IDF_TARGET_ESP32P4
                 select ETH_USE_ESP32_EMAC
                 bool "Internal EMAC"
                 help
@@ -287,6 +290,7 @@ menu "Bridge Configuration"
             config BRIDGE_ETH_MDC_GPIO
                 int "SMI MDC GPIO number"
                 range BRIDGE_GPIO_RANGE_MIN BRIDGE_GPIO_RANGE_MAX
+                default 31 if IDF_TARGET_ESP32P4
                 default 23
                 help
                     Set the GPIO number used by SMI MDC.
@@ -294,6 +298,7 @@ menu "Bridge Configuration"
             config BRIDGE_ETH_MDIO_GPIO
                 int "SMI MDIO GPIO number"
                 range BRIDGE_GPIO_RANGE_MIN BRIDGE_GPIO_RANGE_MAX
+                default 52 if IDF_TARGET_ESP32P4
                 default 18
                 help
                     Set the GPIO number used by SMI MDIO.
@@ -301,6 +306,7 @@ menu "Bridge Configuration"
             config BRIDGE_ETH_PHY_RST_GPIO
                 int "PHY Reset GPIO number"
                 range -1 BRIDGE_GPIO_RANGE_MAX
+                default 51 if IDF_TARGET_ESP32P4
                 default 5
                 help
                     Set the GPIO number used to reset PHY chip.

@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2022-2025 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2022-2026 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -52,6 +52,24 @@ static esp_err_t spi_netif_dhcp_status_change_cb(esp_ip_addr_t *ip_info)
     return esp_bridge_network_card_reset();
 }
 
+static void spi_link_change_cb(bool link_down)
+{
+    if (!spi_netif[IOT_BRIDGE_NETIF_WAN] || network_adapter_netif != spi_netif[IOT_BRIDGE_NETIF_WAN]) {
+        return;
+    }
+
+    if (link_down == NIC_LINK_DOWN) {
+        ESP_LOGW(TAG, "SPI link down, stopping DHCPC");
+        esp_netif_dhcpc_stop(spi_netif[IOT_BRIDGE_NETIF_WAN]);
+        esp_netif_down(spi_netif[IOT_BRIDGE_NETIF_WAN]);
+    } else {
+        ESP_LOGI(TAG, "SPI link up, starting DHCPC");
+        esp_netif_up(spi_netif[IOT_BRIDGE_NETIF_WAN]);
+        esp_netif_dhcpc_start(spi_netif[IOT_BRIDGE_NETIF_WAN]);
+    }
+    esp_bridge_dns_resync_post();
+}
+
 static void esp_bridge_network_adapter_init(void)
 {
     if (network_adapter_initialized) {
@@ -59,6 +77,7 @@ static void esp_bridge_network_adapter_init(void)
         return;
     }
 
+    esp_bridge_network_adapter_register_link_cb(spi_link_change_cb);
     network_adapter_driver_init();
     network_adapter_initialized = true;
     ESP_LOGI(TAG, "Network Adapter initialization success");
@@ -277,6 +296,7 @@ static void spi_got_ip_handler(void *arg, esp_event_base_t event_base,
                                int32_t event_id, void *event_data)
 {
     ip_event_got_ip_t *event = (ip_event_got_ip_t*)event_data;
+    esp_bridge_netif_network_segment_conflict_update(event->esp_netif);
     esp_bridge_dns_sync(event->esp_netif);
     ESP_LOGI(TAG, "SPI connected with IP Address:" IPSTR, IP2STR(&event->ip_info.ip));
 }
@@ -369,6 +389,13 @@ esp_netif_t* esp_bridge_create_spi_netif(esp_netif_ip_info_t* ip_info, uint8_t m
 
     esp_netif_t* netif = esp_bridge_create_netif(&spi_config, ip_info, mac, enable_dhcps);
     if (netif) {
+        if (data_forwarding) {
+            spi_netif[IOT_BRIDGE_NETIF_LAN] = netif;
+        } else {
+            spi_netif[IOT_BRIDGE_NETIF_WAN] = netif;
+        }
+        network_adapter_netif = netif;
+
         esp_bridge_network_adapter_init();
         esp_netif_up(netif);
 
@@ -379,20 +406,17 @@ esp_netif_t* esp_bridge_create_spi_netif(esp_netif_ip_info_t* ip_info, uint8_t m
 #if CONFIG_LWIP_IPV4_NAPT
             esp_netif_napt_enable(netif);
 #endif
-            spi_netif[IOT_BRIDGE_NETIF_LAN] = netif;
         } else {
             esp_bridge_netif_list_add(netif, NULL, NULL);
-            spi_netif[IOT_BRIDGE_NETIF_WAN] = netif;
         }
 
         if (enable_dhcps) {
             esp_netif_dhcps_start(netif);
         } else {
-            esp_netif_dhcpc_start(netif);
             esp_event_handler_instance_register(IP_EVENT, IP_EVENT_SPI_GOT_IP, &spi_got_ip_handler, NULL, NULL);
+            esp_netif_dhcpc_start(netif);
         }
     }
 
-    network_adapter_netif = netif;
     return netif;
 }
