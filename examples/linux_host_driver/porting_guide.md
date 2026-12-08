@@ -33,5 +33,5 @@ The Linux SPI and SDIO host kernel module (`host_driver/linux/host_driver/esp32`
 ## Notes
 
 - **SDIO Mode**: The v3.1.0 Linux SDIO kernel module (`esp32_sdio.ko`) requires SDIO `SW_AGGR` mode on the ESP slave (`CONFIG_BRIDGE_SLAVE_SDIO_MODE_SW_AGGR=y`, enabled by default).
-- **ESP32-P4 MCU Host**: For connecting an ESP32-P4 MCU host over SPI or SDIO instead of Linux, see [examples/p4_bridge](../p4_bridge/README.md).
+- **ESP MCU Host**: For connecting an ESP MCU host (including ESP32-P4 over SPI or SDIO with Ethernet/USB LAN, and other ESP chips over SPI) instead of Linux, see [examples/host_mcu](../host_mcu/README.md). Per-target defaults are in `sdkconfig.defaults.<target>`.
 - For detailed Linux host porting instructions (Raspberry Pi / i.MX / custom SoC), refer to [esp-hosted-mcu v3.1.0 Getting Started (Linux)](https://github.com/espressif/esp-hosted-mcu/blob/v3.1.0/docs/getting-started-linux.md) and [Porting Guide](https://github.com/espressif/esp-hosted-mcu/blob/v3.1.0/docs/porting.md).

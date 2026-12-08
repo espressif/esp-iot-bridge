@@ -1,7 +1,7 @@
 paths = ["examples"]
 target = "all"
 recursive = true
-exclude = ["examples/spi_and_sdio_host"]
+exclude = ["examples/linux_host_driver"]
 manifest_files = [".build-test-rules.yml"]
 check_manifest_rules = true
 config_rules = ["sdkconfig.ci.*="]

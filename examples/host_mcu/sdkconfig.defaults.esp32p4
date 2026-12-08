@@ -1,0 +1,11 @@
+# ESP32-P4 host (ESP32-P4-Function-EV-Board + on-board ESP32-C6).
+# Loaded on `idf.py set-target esp32p4`.
+# Default: SPI Host WAN (26 MHz, GPIO 14-19, reset GPIO 54) + Ethernet LAN.
+# Overlays: sdkconfig.defaults.sdio (SDIO Host WAN), sdkconfig.defaults.usb (USB NCM LAN).
+
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+
+CONFIG_BRIDGE_BOARD_P4_FUNC_C6=y
+CONFIG_BRIDGE_ETHERNET_NETIF_ENABLE=y
+CONFIG_BRIDGE_DATA_FORWARDING_NETIF_ETHERNET=y
+CONFIG_ETHERNET_DEFAULT_EVENT_HANDLER=n

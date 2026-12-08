@@ -47,7 +47,7 @@ Please reboot Raspberry-Pi after changing this file.
 - Execute following commands in root directory of cloned ESP-IoT-Bridge repository on Raspberry-Pi
 
 ```
-$ cd esp-iot-bridge/examples/spi_and_sdio_host/host_driver/linux/host_control
+$ cd esp-iot-bridge/examples/linux_host_driver/host_driver/linux/host_control
 $ ./rpi_init.sh spi
 ```
 
@@ -135,7 +135,7 @@ $ dmesg
 After the SPI driver is loaded successfully, `ifconfig -a` command will see ethsta0, use the following command to enable ethsta0
 
 ```
-$ cd esp-iot-bridge/examples/spi_and_sdio_host/host_driver/linux/host_control
+$ cd esp-iot-bridge/examples/linux_host_driver/host_driver/linux/host_control
 $ ./ethsta0_config.sh 12:34:56:78:9a:bc
 ```
 
