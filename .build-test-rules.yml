@@ -35,12 +35,18 @@ examples/4g_nic:
   enable: *targets_without_c61
   disable: *idf_version_rules
 
-examples/p4_bridge:
+examples/host_mcu:
   enable:
-    - if: IDF_TARGET == "esp32p4"
+    - if: IDF_TARGET in ["esp32", "esp32c2", "esp32c3", "esp32s2", "esp32s3", "esp32c6", "esp32c5", "esp32c61", "esp32s31", "esp32p4"]
   disable:
     - if: IDF_VERSION < "5.5.3"
-      reason: p4_bridge uses esp-hosted-mcu v3.1.0 host driver (SPI_TRANS_DMA_USE_PSRAM), supported from IDF v5.5.3
+      reason: host_mcu uses esp-hosted-mcu v3.1.0 host driver (SPI_TRANS_DMA_USE_PSRAM), supported from IDF v5.5.3
+    - if: IDF_TARGET == "esp32s31" and IDF_VERSION < "6.1.0"
+      reason: esp32s31 is supported from IDF v6.1
+    - if: IDF_VERSION >= "6.0.0" and IDF_TARGET in ["esp32", "esp32c2", "esp32c61"]
+      reason: current host driver does not build on IDF 6 for these chips (ESP32 uses HSPI_HOST; C2 and C61 have no RTC memory so RTC_DATA_ATTR is a compile error). Use IDF v5.5.3
+    - if: CONFIG_NAME in ["sdio", "usb"] and IDF_TARGET != "esp32p4"
+      reason: CI coverage choice, ESP32-P4 SDIO Host WAN and USB NCM LAN overlays
 
 examples/wireless_nic:
   enable: *targets_without_c61

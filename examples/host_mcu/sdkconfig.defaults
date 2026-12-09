@@ -1,5 +1,7 @@
+# Common MCU SPI host. Chip pins and LAN/WAN choices live in sdkconfig.defaults.<target>.
+# ESP-IDF loads that file automatically after this one when the target matches.
+
 # Flash & partition
-CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
 CONFIG_PARTITION_TABLE_TWO_OTA=y
 
 # FreeRTOS & system
@@ -16,10 +18,10 @@ CONFIG_LWIP_TCP_MSS=1460
 CONFIG_LWIP_TCP_OVERSIZE_MSS=y
 CONFIG_LWIP_TCPIP_TASK_STACK_SIZE=4096
 
-# ESP-IoT-Bridge: SPI Host WAN (to ESP32-C6 slave) + Ethernet LAN
+# ESP-IoT-Bridge: v3.1.0 SPI host, WAN over SPI. No PCB preset by default;
+# sdkconfig.defaults.esp32p4 overrides this with the P4-Function-EV-Board preset.
+CONFIG_BRIDGE_DRIVER_V3_1=y
 CONFIG_BRIDGE_DRIVER_ROLE_HOST=y
-CONFIG_BRIDGE_BOARD_P4_FUNC_C6=y
+CONFIG_BRIDGE_BOARD_NONE=y
 CONFIG_BRIDGE_EXTERNAL_NETIF_SPI=y
-CONFIG_BRIDGE_ETHERNET_NETIF_ENABLE=y
-CONFIG_BRIDGE_DATA_FORWARDING_NETIF_ETHERNET=y
-CONFIG_ETHERNET_DEFAULT_EVENT_HANDLER=n
+# SoftAP exists only on Wi-Fi targets. Each sdkconfig.defaults.<target> turns it off.

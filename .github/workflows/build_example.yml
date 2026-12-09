@@ -21,7 +21,7 @@ jobs:
           . ${IDF_PATH}/export.sh
           pip install idf-component-manager --upgrade
           cd examples
-          exclude_examples=["spi_and_sdio_host/"]
+          exclude_examples=["linux_host_driver/"]
           for d in */; do
             if [[ ! "$exclude_examples" =~ "$d" ]]; then
               pushd $d

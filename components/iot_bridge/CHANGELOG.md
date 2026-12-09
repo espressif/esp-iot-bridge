@@ -13,7 +13,7 @@
 
 ### Breaking Change
 
-- **SPI / SDIO Transport Driver (`esp-hosted-mcu` v3.1.0 vs Legacy)**: Added the `esp-hosted-mcu` v3.1.0 SPI/SDIO transport driver (supporting both Slave and MCU Host roles) and set it as the Kconfig default (`CONFIG_BRIDGE_DRIVER_V3_1=y`). The original `esp-hosted-fg` slave driver is retained and selectable via Kconfig (`Bridge Configuration -> Bridge Driver Configuration -> SPI/SDIO Driver Version -> Legacy`, `CONFIG_BRIDGE_DRIVER_LEGACY=y`). **Important: The new v3.1.0 driver and the legacy driver are NOT compatible. If you upgrade to the new driver, both the Slave and the Host (Host MCU or Linux Host) MUST upgrade their drivers together. If you only want to upgrade `iot_bridge` while keeping the old driver, select `CONFIG_BRIDGE_DRIVER_LEGACY=y` in menuconfig (and use `examples/spi_and_sdio_host/legacy` for Linux hosts).**
+- **SPI / SDIO Transport Driver (`esp-hosted-mcu` v3.1.0 vs Legacy)**: Added the `esp-hosted-mcu` v3.1.0 SPI/SDIO transport driver (supporting both Slave and MCU Host roles) and set it as the Kconfig default (`CONFIG_BRIDGE_DRIVER_V3_1=y`). The original `esp-hosted-fg` slave driver is retained and selectable via Kconfig (`Bridge Configuration -> Bridge Driver Configuration -> SPI/SDIO Driver Version -> Legacy`, `CONFIG_BRIDGE_DRIVER_LEGACY=y`). **Important: The new v3.1.0 driver and the legacy driver are NOT compatible. If you upgrade to the new driver, both the Slave and the Host (Host MCU or Linux Host) MUST upgrade their drivers together. If you only want to upgrade `iot_bridge` while keeping the old driver, select `CONFIG_BRIDGE_DRIVER_LEGACY=y` in menuconfig (and use `examples/linux_host_driver/legacy` for Linux hosts).**
 
 ### Feature
 
@@ -34,8 +34,9 @@
 
 ### Examples
 
-- Add `examples/p4_bridge` example demonstrating ESP32-P4 as SPI/SDIO Host WAN forwarding to Ethernet/USB LAN
-- Update `examples/spi_and_sdio_host` Linux host driver to `esp-hosted-mcu` v3.1.0 and retain the legacy Linux host driver under `examples/spi_and_sdio_host/legacy`
+- Add `examples/host_mcu` example: ESP MCU SPI/SDIO host with per-target `sdkconfig.defaults.<target>` (ESP32, C2, C3, C5, C6, C61, S2, S3, S31, and ESP32-P4 with Function-EV-Board preset, Ethernet/USB LAN, and SDIO/USB overlays)
+- Update `examples/linux_host_driver` Linux host driver to `esp-hosted-mcu` v3.1.0 and retain the legacy Linux host driver under `examples/linux_host_driver/legacy`
+- Rename `examples/spi_and_sdio_host` to `examples/linux_host_driver`
 
 ### Chore
 

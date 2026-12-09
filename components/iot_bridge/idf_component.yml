@@ -30,5 +30,5 @@ examples:
 - path: ../../examples/wired_nic
 - path: ../../examples/4g_hotspot
 - path: ../../examples/4g_nic
-- path: ../../examples/p4_bridge
+- path: ../../examples/host_mcu
 - path: ../../examples/iperf/ethernet_wireless_nic

@@ -4,14 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#include <string.h>
 #include "esp_log.h"
 #include "esp_event.h"
 #include "esp_netif.h"
 #include "nvs_flash.h"
 #include "esp_bridge.h"
 
-static const char *TAG = "p4_bridge";
+static const char *TAG = "host_mcu";
 
 static esp_err_t esp_storage_init(void)
 {
@@ -32,6 +31,6 @@ void app_main(void)
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
 
-    ESP_LOGI(TAG, "Starting ESP32-P4 IoT Bridge (SPI/SDIO Host WAN + ETH/USB LAN)");
+    ESP_LOGI(TAG, "Starting MCU SPI/SDIO host bridge");
     esp_bridge_create_all_netif();
 }
