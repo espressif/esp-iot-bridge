@@ -128,6 +128,23 @@ void esp_bridge_dns_sync(esp_netif_t *external_netif);
  */
 void esp_bridge_dns_resync_post(void);
 
+/**
+ * @brief  Enable IPv4 NAPT on a data forwarding netif without disabling NAPT on other netifs.
+ *
+ * Unlike esp_netif_napt_enable(), which disables NAPT on all other interfaces by design,
+ * this helper calls ip_napt_enable_netif() inside the lwIP TCPIP context via esp_netif_tcpip_exec()
+ * so multiple data forwarding netifs (e.g. SoftAP + SPI/SDIO/ETH/USB) can use NAPT concurrently.
+ *
+ * @param[in]  netif  Handle to esp-netif instance
+ *
+ * @return
+ *     - ESP_OK: NAPT enabled successfully
+ *     - ESP_ERR_INVALID_ARG: netif is NULL
+ *     - ESP_ERR_NOT_SUPPORTED: CONFIG_LWIP_IPV4_NAPT is not enabled
+ *     - ESP_FAIL: underlying lwIP netif is unavailable or down
+ */
+esp_err_t esp_bridge_netif_napt_enable(esp_netif_t *netif);
+
 #ifdef __cplusplus
 }
 #endif

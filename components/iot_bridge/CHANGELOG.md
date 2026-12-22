@@ -1,6 +1,6 @@
 # ChangeLog
 
-## v1.2.0-dev - 2026.11.18
+## v1.2.0-dev - 2026.12.22
 
 ### Supported ESP-IDF Version
 
@@ -24,6 +24,7 @@
 
 ### Bugfix
 
+- fix(napt): Keep NAPT enabled on all data forwarding netifs when several are used at the same time
 - fix(bridge_spi, bridge_sdio, bridge_common): Trigger subnet conflict migration on SPI/SDIO WAN `GOT_IP`, initialize `conflict_check` to `true` on netif list add, and fix NVS fallback overwrite
 - fix(bridge_usb): Defer USB CDC-NCM/ECM link-down/up notifications onto the TinyUSB task with a 500 ms interval and derive a distinct locally-administered unicast MAC for the USB host descriptor
 - fix(bridge_wifi): Use the DNS of the default netif instead of a fixed external netif when the SoftAP starts ([5e16a8a](https://github.com/espressif/esp-iot-bridge/commit/5e16a8a9d49974cf39f7ba96d2db3ad8c0e41aa4))
