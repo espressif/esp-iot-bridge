@@ -13,6 +13,7 @@
 
 ### Breaking Change
 
+- **LAN Subnet Pool & IP Validation**: `esp_bridge_netif_set_net_segment_ip_prefix()` and custom DHCP server subnets in `esp_bridge_create_netif()` now **only accept subnets strictly within RFC 1918 private blocks** (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`); previously accepted non-RFC 1918 ranges such as **`100.64.0.0/10` (CGNAT)**, **`198.18.0.0/15` (Benchmark)**, and public IPv4 prefixes are now rejected. `esp_bridge_netif_set_ip_info()` and `esp_bridge_create_netif()` also **reject subnet network and broadcast addresses** (e.g. `192.168.5.0/24`, `192.168.5.255/24`) for DHCP server netifs. **Important: When the configured LAN subnet pool is exhausted (including when a wider WAN netmask covers the entire pool), allocation fails and does NOT fall back to another RFC 1918 block (`esp_bridge_create_netif()` returns `NULL`; `esp_bridge_create_softap_netif()` logs an error and keeps its default IP). Existing invalid or malformed prefixes in NVS log a warning on the first read per boot and fall back to `192.168.0.0/24` without erasing the NVS key.**
 - **SPI / SDIO Transport Driver (`esp-hosted-mcu` v3.1.0 vs Legacy)**: Added the `esp-hosted-mcu` v3.1.0 SPI/SDIO transport driver (supporting both Slave and MCU Host roles) and set it as the Kconfig default (`CONFIG_BRIDGE_DRIVER_V3_1=y`). The original `esp-hosted-fg` slave driver is retained and selectable via Kconfig (`Bridge Configuration -> Bridge Driver Configuration -> SPI/SDIO Driver Version -> Legacy`, `CONFIG_BRIDGE_DRIVER_LEGACY=y`). **Important: The new v3.1.0 driver and the legacy driver are NOT compatible. If you upgrade to the new driver, both the Slave and the Host (Host MCU or Linux Host) MUST upgrade their drivers together. If you only want to upgrade `iot_bridge` while keeping the old driver, select `CONFIG_BRIDGE_DRIVER_LEGACY=y` in menuconfig (and use `examples/linux_host_driver/legacy` for Linux hosts).**
 
 ### Feature
@@ -24,6 +25,7 @@
 
 ### Bugfix
 
+- fix(bridge_common): Clamp LAN subnet allocation pools in `esp_bridge_netif_get_network_segment_info()` to the enclosing RFC 1918 block so prefixes such as `192.168.0.0/24` and `10.0.0.0/24` cannot spill into public IPv4 space, validate NVS-loaded prefixes and custom LAN DHCP server subnets, and log SoftAP allocation failures
 - fix(napt): Keep NAPT enabled on all data forwarding netifs when several are used at the same time
 - fix(bridge_spi, bridge_sdio, bridge_common): Trigger subnet conflict migration on SPI/SDIO WAN `GOT_IP`, initialize `conflict_check` to `true` on netif list add, and fix NVS fallback overwrite
 - fix(bridge_usb): Defer USB CDC-NCM/ECM link-down/up notifications onto the TinyUSB task with a 500 ms interval and derive a distinct locally-administered unicast MAC for the USB host descriptor

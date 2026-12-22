@@ -324,6 +324,8 @@ esp_netif_t* esp_bridge_create_softap_netif(esp_netif_ip_info_t *ip_info, uint8_
             if (enable_dhcps) {
                 if (esp_bridge_netif_request_ip(softap_netif, &allocate_ip_info) == ESP_OK) {
                     ip_info = &allocate_ip_info;
+                } else {
+                    ESP_LOGE(TAG, "No available LAN subnet for SoftAP");
                 }
             }
         } else {
@@ -337,6 +339,8 @@ esp_netif_t* esp_bridge_create_softap_netif(esp_netif_ip_info_t *ip_info, uint8_
                 if (esp_bridge_netif_set_ip_info(softap_netif, &allocate_ip_info, true, conflict_check) != ESP_OK) {
                     ESP_LOGE(TAG, "Failed to set IP info");
                 }
+            } else {
+                ESP_LOGE(TAG, "No available LAN subnet for SoftAP");
             }
         }
     }

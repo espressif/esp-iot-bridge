@@ -80,7 +80,7 @@ static esp_err_t bridge_net_segment_save_to_nvs(void)
     return err;
 }
 
-static esp_err_t bridge_net_segment_load_from_nvs(void)
+static esp_err_t bridge_net_segment_load_from_nvs(esp_netif_ip_info_t *prefix)
 {
     nvs_handle_t nvs_h;
     esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READONLY, &nvs_h);
@@ -98,7 +98,7 @@ static esp_err_t bridge_net_segment_load_from_nvs(void)
     if (err != ESP_OK) {
         return err;
     }
-    net_segment_ip_prefix = tmp;
+    *prefix = tmp;
     return ESP_OK;
 }
 
@@ -233,9 +233,14 @@ static __inline__ bool subnet_ip_is_valid(uint32_t mask, uint32_t ip)
     return true;
 }
 
-static bool ipv4_host_range_intersects(uint32_t a_lo, uint32_t a_hi, uint32_t b_lo, uint32_t b_hi)
+static __inline__ bool subnet_host_ip_is_valid(uint32_t mask, uint32_t ip)
 {
-    return !(a_hi < b_lo || a_lo > b_hi);
+    mask = ntohl(mask);
+    ip = ntohl(ip);
+    uint32_t net_lo = ip & mask;
+    uint32_t net_hi = net_lo | ~mask;
+
+    return (ip != net_lo) && (ip != net_hi);
 }
 
 typedef struct {
@@ -243,39 +248,64 @@ typedef struct {
     uint32_t hi;
 } ipv4_host_span_t;
 
-/* Same spans as esp_bridge_ipv4_host_order_is_special + subnet_prefix policy; one source for set. */
-static const ipv4_host_span_t s_ipv4_forbidden_prefix_spans[] = {
-    { 0x00000000U, 0x00FFFFFFU }, /* 0.0.0.0/8 */
-    { 0x7F000000U, 0x7FFFFFFFU }, /* 127.0.0.0/8 */
-    { 0xA9FE0000U, 0xA9FEFFFFU }, /* 169.254.0.0/16 RFC 3927 */
-    { 0xE0000000U, 0xFFFFFFFFU }, /* 224.0.0.0/4 */
-};
-
-/**
- * True if prefix subnet [network, broadcast] intersects a forbidden span (see s_ipv4_forbidden_prefix_spans).
- */
-static bool subnet_prefix_overlaps_forbidden_ranges(uint32_t mask_net, uint32_t ip_net)
+/* Both the network and broadcast addresses must be in the same RFC 1918 block. */
+static const ipv4_host_span_t *ipv4_private_block(uint32_t ip_host, uint32_t mask_host)
 {
-    const uint32_t mask_host = ntohl(mask_net);
-    const uint32_t ip_host = ntohl(ip_net);
+    static const ipv4_host_span_t blocks[] = {
+        { 0x0A000000U, 0x0AFFFFFFU }, /* 10.0.0.0/8 */
+        { 0xAC100000U, 0xAC1FFFFFU }, /* 172.16.0.0/12 */
+        { 0xC0A80000U, 0xC0A8FFFFU }, /* 192.168.0.0/16 */
+    };
     const uint32_t net_lo = ip_host & mask_host;
     const uint32_t net_hi = net_lo | ~mask_host;
 
-    for (size_t i = 0; i < sizeof(s_ipv4_forbidden_prefix_spans) / sizeof(s_ipv4_forbidden_prefix_spans[0]); i++) {
-        const ipv4_host_span_t *s = &s_ipv4_forbidden_prefix_spans[i];
-        if (ipv4_host_range_intersects(net_lo, net_hi, s->lo, s->hi)) {
-            return true;
+    for (size_t i = 0; i < sizeof(blocks) / sizeof(blocks[0]); i++) {
+        if (net_lo >= blocks[i].lo && net_hi <= blocks[i].hi) {
+            return &blocks[i];
         }
     }
-    return false;
+    return NULL;
+}
+
+static const ipv4_host_span_t *validate_net_segment_prefix(const esp_netif_ip_info_t *ip_info)
+{
+    if (!subnet_mask_is_valid(ip_info->netmask.addr)) {
+        ESP_LOGE(TAG, "Invalid prefix netmask " IPSTR ": must be contiguous and between /1 and /30",
+                 IP2STR(&ip_info->netmask));
+        return NULL;
+    }
+
+    if (!subnet_ip_is_valid(ip_info->netmask.addr, ip_info->ip.addr)) {
+        ESP_LOGE(TAG, "Invalid prefix " IPSTR "/" IPSTR ": must be a network address (host bits must be 0)",
+                 IP2STR(&ip_info->ip), IP2STR(&ip_info->netmask));
+        return NULL;
+    }
+
+    const ipv4_host_span_t *block = ipv4_private_block(ntohl(ip_info->ip.addr), ntohl(ip_info->netmask.addr));
+    if (!block) {
+        ESP_LOGE(TAG, "Prefix subnet " IPSTR "/" IPSTR " must be within an RFC 1918 block",
+                 IP2STR(&ip_info->ip), IP2STR(&ip_info->netmask));
+    }
+    return block;
 }
 
 const esp_netif_ip_info_t * esp_bridge_netif_get_net_segment_ip_prefix(void)
 {
     if (!net_segment_loaded_from_nvs) {
+        esp_netif_ip_info_t saved;
         net_segment_loaded_from_nvs = true;
-        if (bridge_net_segment_load_from_nvs() == ESP_OK) {
-            ESP_LOGI(TAG, "Loaded net segment from NVS: " IPSTR "/" IPSTR,
+        esp_err_t err = bridge_net_segment_load_from_nvs(&saved);
+        if (err == ESP_OK) {
+            if (validate_net_segment_prefix(&saved)) {
+                net_segment_ip_prefix = saved;
+                ESP_LOGI(TAG, "Loaded net segment from NVS: " IPSTR "/" IPSTR,
+                         IP2STR(&net_segment_ip_prefix.ip), IP2STR(&net_segment_ip_prefix.netmask));
+            } else {
+                ESP_LOGW(TAG, "Ignoring invalid net segment in NVS, falling back to default " IPSTR "/" IPSTR,
+                         IP2STR(&net_segment_ip_prefix.ip), IP2STR(&net_segment_ip_prefix.netmask));
+            }
+        } else if (err == ESP_ERR_INVALID_SIZE || err == ESP_ERR_NVS_INVALID_LENGTH) {
+            ESP_LOGW(TAG, "Ignoring malformed net segment in NVS, falling back to default " IPSTR "/" IPSTR,
                      IP2STR(&net_segment_ip_prefix.ip), IP2STR(&net_segment_ip_prefix.netmask));
         }
     }
@@ -285,24 +315,7 @@ const esp_netif_ip_info_t * esp_bridge_netif_get_net_segment_ip_prefix(void)
 esp_err_t esp_bridge_netif_set_net_segment_ip_prefix(esp_netif_ip_info_t *ip_info, bool save_to_nvs)
 {
     bool need_set_ip = false;
-    if (!ip_info) {
-        return ESP_ERR_INVALID_ARG;
-    }
-
-    if (!subnet_mask_is_valid(ip_info->netmask.addr)) {
-        ESP_LOGE(TAG, "Invalid prefix netmask " IPSTR ": must be contiguous and between /1 and /30",
-                 IP2STR(&ip_info->netmask));
-        return ESP_ERR_INVALID_ARG;
-    }
-
-    if (!subnet_ip_is_valid(ip_info->netmask.addr, ip_info->ip.addr)) {
-        ESP_LOGE(TAG, "Invalid prefix " IPSTR "/" IPSTR ": must be a network address (host bits must be 0)",
-                 IP2STR(&ip_info->ip), IP2STR(&ip_info->netmask));
-        return ESP_ERR_INVALID_ARG;
-    }
-
-    if (subnet_prefix_overlaps_forbidden_ranges(ip_info->netmask.addr, ip_info->ip.addr)) {
-        ESP_LOGE(TAG, "Prefix subnet must not intersect 0.0.0.0/8, 127.0.0.0/8, 169.254.0.0/16, or 224.0.0.0/4");
+    if (!ip_info || !validate_net_segment_prefix(ip_info)) {
         return ESP_ERR_INVALID_ARG;
     }
 
@@ -331,6 +344,8 @@ esp_err_t esp_bridge_netif_set_net_segment_ip_prefix(esp_netif_ip_info_t *ip_inf
                 memset(&allocate_ip_info, 0x0, sizeof(esp_netif_ip_info_t));
                 if (esp_bridge_netif_request_ip(p->netif, &allocate_ip_info) == ESP_OK) {
                     esp_bridge_netif_set_ip_info(p->netif, &allocate_ip_info, true, true);
+                } else {
+                    ESP_LOGE(TAG, "ip reallocate fail");
                 }
             }
             p = p->next;
@@ -361,10 +376,14 @@ static bool esp_bridge_netif_network_segment_is_valid(esp_netif_ip_info_t *ip_in
     }
 
     if (esp_bridge_netif_get_network_segment_info(&start_ip, &end_ip, &subnet_size) != ESP_OK) {
-        return true;
+        return false;
     }
 
     if (ntohl(ip_info->ip.addr) < start_ip || ntohl(ip_info->ip.addr) > end_ip) {
+        return false;
+    }
+
+    if (!subnet_host_ip_is_valid(ip_info->netmask.addr, ip_info->ip.addr)) {
         return false;
     }
 
@@ -419,73 +438,30 @@ bool esp_bridge_network_segment_check_register(bool (*custom_check_cb)(uint32_t 
 esp_err_t esp_bridge_netif_get_network_segment_info(uint32_t *start_ip, uint32_t *end_ip, uint32_t *subnet_size)
 {
     const esp_netif_ip_info_t *ip_prefix = esp_bridge_netif_get_net_segment_ip_prefix();
-
-    // Convert to host byte order for calculations
-    uint32_t ip_host = ntohl(ip_prefix->ip.addr);
-    uint32_t mask_host = ntohl(ip_prefix->netmask.addr);
-
-    uint32_t prefix_network_host = ip_host & mask_host;
-    uint32_t subnet_size_tmp = (~mask_host & 0xFFFFFFFF) + 1;
-
-    if (subnet_size_tmp == 0) {
-        ESP_LOGE(TAG, "Invalid subnet size: 0");
+    const ipv4_host_span_t *block = validate_net_segment_prefix(ip_prefix);
+    if (!block) {
         return ESP_ERR_INVALID_ARG;
     }
 
-    uint32_t start_ip_tmp = prefix_network_host;
-
-    if (ip_host == 0 || mask_host == 0) {
-        ESP_LOGE(TAG, "Invalid prefix: ip=0x%lx mask=0x%lx", (unsigned long)ip_host, (unsigned long)mask_host);
-        return ESP_ERR_INVALID_ARG;
-    }
-
-    uint32_t mask_zero_bits = __builtin_ctz(mask_host);
-    uint32_t ip_zero_bits = __builtin_ctz(ip_host);
-
-    if (ip_zero_bits < mask_zero_bits) {
-        ESP_LOGE(TAG, "IP zero bits (%ld) is less than mask zero bits (%ld)", ip_zero_bits, mask_zero_bits);
-        return ESP_ERR_INVALID_ARG;
-    }
-
-    uint32_t end_ip_tmp = prefix_network_host + ((1UL << ip_zero_bits) - 1);
-
-    if (end_ip_tmp < start_ip_tmp || end_ip_tmp == 0) {
-        end_ip_tmp = 0xFFFFFFFF;
-    }
-
+    const uint32_t ip_host = ntohl(ip_prefix->ip.addr);
     if (start_ip) {
-        *start_ip = start_ip_tmp;
+        *start_ip = ip_host;
     }
     if (end_ip) {
-        *end_ip = end_ip_tmp;
+        /* Preserve smaller aligned pools, but never extend past the private block. */
+        const uint32_t aligned_end = ip_host | ((1U << __builtin_ctz(ip_host)) - 1U);
+        *end_ip = aligned_end < block->hi ? aligned_end : block->hi;
     }
     if (subnet_size) {
-        *subnet_size = subnet_size_tmp;
+        *subnet_size = ~ntohl(ip_prefix->netmask.addr) + 1U;
     }
 
     return ESP_OK;
 }
 
-bool esp_bridge_ipv4_host_order_is_special(uint32_t ipv4_net)
+bool esp_bridge_ipv4_is_private(uint32_t ipv4_net)
 {
-    /* Same octet layout as lwIP ip4_addr_get_byte(): first wire octet at lowest address. */
-    const uint8_t *const p = (const uint8_t *)&ipv4_net;
-    const uint8_t o0 = p[0];
-    const uint8_t o1 = p[1];
-
-    if (o0 == 0U) {
-        return true; /* 0.0.0.0/8 "this network" */
-    }
-    if (o0 == 127U) {
-        return true; /* 127.0.0.0/8 loopback */
-    }
-    if (o0 == 169U && o1 == 254U) {
-        return true; /* 169.254.0.0/16 link-local */
-    }
-    if (o0 >= 224U) {
-        return true; /* 224.0.0.0/4 multicast, 240.0.0.0/4 reserved */
-    }
-    return false;
+    return ipv4_private_block(ntohl(ipv4_net), UINT32_MAX) != NULL;
 }
 
 esp_err_t esp_bridge_netif_request_ip(esp_netif_t *netif, esp_netif_ip_info_t *ip_info)
@@ -503,7 +479,7 @@ esp_err_t esp_bridge_netif_request_ip(esp_netif_t *netif, esp_netif_ip_info_t *i
         const uint32_t client_ip_net = htonl(bridge_ip_host + 1U);
         uint32_t bridge_ip_net = htonl(bridge_ip_host);
         esp_bridge_network_segment_custom_check_t *list = custom_check_list;
-        if (esp_bridge_ipv4_host_order_is_special(client_ip_net)) {
+        if (!esp_bridge_ipv4_is_private(client_ip_net)) {
             continue;
         }
         ip_segment_is_used = esp_bridge_netif_network_segment_is_used(netif, bridge_ip_net);
@@ -717,19 +693,42 @@ esp_err_t esp_bridge_netif_napt_enable(esp_netif_t *netif)
 
 esp_netif_t* esp_bridge_create_netif(esp_netif_config_t* config, esp_netif_ip_info_t* custom_ip_info, uint8_t custom_mac[6], bool enable_dhcps)
 {
+    if (!config || !config->base) {
+        return NULL;
+    }
+
     esp_netif_ip_info_t allocate_ip_info = { 0 };
     uint8_t allocate_mac[6] = { 0 };
+    if (custom_ip_info && (config->base->flags & ESP_NETIF_DHCP_SERVER)) {
+        if (!subnet_mask_is_valid(custom_ip_info->netmask.addr)) {
+            ESP_LOGE(TAG, "Invalid custom LAN netmask " IPSTR ": must be contiguous and between /1 and /30",
+                     IP2STR(&custom_ip_info->netmask));
+            return NULL;
+        }
+        if (!subnet_host_ip_is_valid(custom_ip_info->netmask.addr, custom_ip_info->ip.addr)) {
+            ESP_LOGE(TAG, "Invalid custom LAN IP " IPSTR "/" IPSTR ": must be a host address (not network or broadcast)",
+                     IP2STR(&custom_ip_info->ip), IP2STR(&custom_ip_info->netmask));
+            return NULL;
+        }
+        if (!ipv4_private_block(ntohl(custom_ip_info->ip.addr), ntohl(custom_ip_info->netmask.addr))) {
+            ESP_LOGE(TAG, "Custom LAN subnet " IPSTR "/" IPSTR " must be within an RFC 1918 block",
+                     IP2STR(&custom_ip_info->ip), IP2STR(&custom_ip_info->netmask));
+            return NULL;
+        }
+    }
+    if (!custom_ip_info && enable_dhcps) {
+        if (esp_bridge_netif_request_ip(NULL, &allocate_ip_info) != ESP_OK) {
+            ESP_LOGE(TAG, "No available LAN subnet");
+            return NULL;
+        }
+        custom_ip_info = &allocate_ip_info;
+    }
     esp_netif_t* netif = esp_netif_new(config);
     assert(netif);
 
     esp_netif_dhcps_stop(netif);
-    if (custom_ip_info) { // Custom IP
+    if (custom_ip_info) {
         esp_netif_set_ip_info(netif, custom_ip_info);
-    } else {
-        if (enable_dhcps) {
-            esp_bridge_netif_request_ip(netif, &allocate_ip_info);
-            esp_netif_set_ip_info(netif, &allocate_ip_info);
-        }
     }
 
     if (custom_mac) { // Custom MAC

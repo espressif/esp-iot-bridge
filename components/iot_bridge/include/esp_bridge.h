@@ -87,6 +87,9 @@ esp_netif_t *esp_bridge_get_station_netif(void);
  * @param[in] data_forwarding whether to use as data forwarding netif
  * @param[in] enable_dhcps whether to enable DHCP server
  *
+ * @note If automatic LAN subnet allocation fails (for example, when the configured RFC 1918 pool is exhausted),
+ *       an error is logged and the SoftAP netif keeps its default IP instead of returning NULL.
+ *
  * @return
  *      - instance: The netif.
  *      - NULL: The netif was not created.
@@ -364,8 +367,9 @@ const esp_netif_ip_info_t * esp_bridge_netif_get_net_segment_ip_prefix(void);
  *
  * @param[in] ip_info A pointer to the IP information structure containing the prefix IP and netmask.
  *                    The IP address should be a valid network address (not a host address).
- *                    The trailing zero bits of the IP address define the allocatable range
- *                    [ip, ip + 2^ctz(ip) - 1], which is split into segments of the netmask size
+ *                    The entire subnet must fit within one RFC 1918 block: 10.0.0.0/8,
+ *                    172.16.0.0/12, or 192.168.0.0/16. The allocatable range is
+ *                    [ip, min(ip + 2^ctz(ip) - 1, block_end)], split into segments of the netmask size
  *                    (e.g. 10.10.0.0/24 holds 512 segments, 10.10.123.0/24 holds 1 segment).
  *                    The netmask must be valid (not 0, 0xFFFFFFFE, or 0xFFFFFFFF, and must be contiguous).
  *                    ip_info->gw is not used, set to 0.0.0.0.
@@ -378,27 +382,26 @@ const esp_netif_ip_info_t * esp_bridge_netif_get_net_segment_ip_prefix(void);
  *         .gw = { .addr = 0x00000000 },  // 0.0.0.0
  *     };
  *     esp_bridge_netif_set_net_segment_ip_prefix(&ip_info, true);
- *     // 192.168.0.0 is 11000000 10101000 00000000 00000000(mask: 255.255.255.0) in binary,
- *     // so the first valid network segment is 192.168.0.1, and the last valid network segment is 192.168.255.254.
+ *     // The pool contains 256 subnets, from 192.168.0.0/24 through 192.168.255.0/24.
  * @note After changing the prefix, bridge netifs may be re-allocated IPs if their current IPs do not fall within the new segment;
  *       see conflict check and esp_bridge_netif_network_segment_conflict_update.
- * @note Prefix subnet must not intersect 0.0.0.0/8, 127.0.0.0/8, 169.254.0.0/16, or 224.0.0.0/4.
+ * @note When all subnets in the configured pool are in use, allocation fails rather than falling back to another RFC 1918 block.
  * @return
  *     - ESP_OK: IP prefix initialized successfully.
- *     - ESP_ERR_INVALID_ARG: Invalid argument (NULL pointer, invalid mask, invalid IP, or prefix intersects forbidden ranges above).
+ *     - ESP_ERR_INVALID_ARG: NULL pointer, invalid mask, invalid network address, or subnet outside RFC 1918.
  */
 esp_err_t esp_bridge_netif_set_net_segment_ip_prefix(esp_netif_ip_info_t *ip_info, bool save_to_nvs);
 
 /**
  * @brief Get the network segment information.
  *
- * @param[out] start_ip The start IP address of the network segment.
- * @param[out] end_ip The end IP address of the network segment.
- * @param[out] subnet_size The subnet size of the network segment.
+ * @param[out] start_ip First address of the allocation pool, in host byte order.
+ * @param[out] end_ip Last address of the pool (inclusive), bounded by the RFC 1918 block, in host byte order.
+ * @param[out] subnet_size Number of addresses per subnet.
  *
  * @return
  *     - ESP_OK: Network segment information retrieved successfully.
- *     - ESP_ERR_INVALID_STATE: Invalid state (e.g., network segment not initialized).
+ *     - ESP_ERR_INVALID_ARG: Invalid network segment prefix.
  */
 esp_err_t esp_bridge_netif_get_network_segment_info(uint32_t *start_ip, uint32_t *end_ip, uint32_t *subnet_size);
 
