@@ -87,10 +87,19 @@ static esp_err_t bridge_net_segment_load_from_nvs(void)
     if (err != ESP_OK) {
         return err;
     }
-    size_t len = sizeof(esp_netif_ip_info_t);
-    err = nvs_get_blob(nvs_h, NVS_KEY_NET_SEGMENT_PREFIX, &net_segment_ip_prefix, &len);
+    esp_netif_ip_info_t tmp;
+    size_t len = sizeof(tmp);
+    err = nvs_get_blob(nvs_h, NVS_KEY_NET_SEGMENT_PREFIX, &tmp, &len);
     nvs_close(nvs_h);
-    return err;
+    if (err == ESP_ERR_NVS_INVALID_LENGTH || (err == ESP_OK && len != sizeof(tmp))) {
+        ESP_LOGW(TAG, "Invalid net segment size: %zu (expected %zu)", len, sizeof(tmp));
+        return ESP_ERR_INVALID_SIZE;
+    }
+    if (err != ESP_OK) {
+        return err;
+    }
+    net_segment_ip_prefix = tmp;
+    return ESP_OK;
 }
 
 esp_err_t esp_bridge_netif_update_cb(esp_netif_t *netif, dns_change_cb_t dns_change_cb, dhcps_change_cb_t dhcps_change_cb)
@@ -884,8 +893,16 @@ void dhcp_dns_update_customer_cb(struct netif *netif, void *param)
     }
 }
 
+static void bridge_conflict_check_key(const char *name, char key[NVS_KEY_NAME_MAX_SIZE])
+{
+    snprintf(key, NVS_KEY_NAME_MAX_SIZE, "%.8s_check", name);
+}
+
 esp_err_t esp_bridge_save_ip_info_to_nvs(const char *name, esp_netif_ip_info_t *ip_info, bool conflict_check)
 {
+    if (!name || !ip_info) {
+        return ESP_ERR_INVALID_ARG;
+    }
     nvs_handle_t nvs_handle;
     esp_err_t err;
 
@@ -902,16 +919,14 @@ esp_err_t esp_bridge_save_ip_info_to_nvs(const char *name, esp_netif_ip_info_t *
         return err;
     }
 
-    char *conflict_check_name = NULL;
-    asprintf(&conflict_check_name, "%.8s_check", name);
+    char conflict_check_name[NVS_KEY_NAME_MAX_SIZE];
+    bridge_conflict_check_key(name, conflict_check_name);
     err = nvs_set_u8(nvs_handle, conflict_check_name, conflict_check);
     if (err != ESP_OK) {
-        free(conflict_check_name);
         ESP_LOGE("NVS", "Failed to save IP info to NVS");
         nvs_close(nvs_handle);
         return err;
     }
-    free(conflict_check_name);
 
     err = nvs_commit(nvs_handle);
     if (err != ESP_OK) {
@@ -927,6 +942,9 @@ esp_err_t esp_bridge_save_ip_info_to_nvs(const char *name, esp_netif_ip_info_t *
 
 esp_err_t esp_bridge_load_ip_info_from_nvs(const char *name, esp_netif_ip_info_t *ip_info, bool *conflict_check)
 {
+    if (!name || !ip_info || !conflict_check) {
+        return ESP_ERR_INVALID_ARG;
+    }
     nvs_handle_t nvs_handle;
     esp_err_t err;
 
@@ -936,28 +954,33 @@ esp_err_t esp_bridge_load_ip_info_from_nvs(const char *name, esp_netif_ip_info_t
         return err;
     }
 
-    size_t required_size = sizeof(esp_netif_ip_info_t);
-    err = nvs_get_blob(nvs_handle, name, ip_info, &required_size);
+    esp_netif_ip_info_t tmp;
+    size_t required_size = sizeof(tmp);
+    err = nvs_get_blob(nvs_handle, name, &tmp, &required_size);
+    if (err == ESP_ERR_NVS_INVALID_LENGTH || (err == ESP_OK && required_size != sizeof(tmp))) {
+        ESP_LOGW(TAG, "Invalid IP info size for %s: %zu (expected %zu)", name, required_size, sizeof(tmp));
+        nvs_close(nvs_handle);
+        return ESP_ERR_INVALID_SIZE;
+    }
     if (err != ESP_OK) {
         ESP_LOGD("NVS", "Failed to read IP info from NVS");
         nvs_close(nvs_handle);
         return err;
     }
 
-    char *conflict_check_name = NULL;
+    char conflict_check_name[NVS_KEY_NAME_MAX_SIZE];
     uint8_t value = 0;
-    asprintf(&conflict_check_name, "%.8s_check", name);
+    bridge_conflict_check_key(name, conflict_check_name);
     err = nvs_get_u8(nvs_handle, conflict_check_name, &value);
+    nvs_close(nvs_handle);
+
+    *ip_info = tmp;
     if (err != ESP_OK) {
         ESP_LOGD("NVS", "Failed to read conflict_check from NVS");
         *conflict_check = true;
     } else {
         *conflict_check = value;
     }
-    free(conflict_check_name);
-
-    nvs_close(nvs_handle);
-
     return ESP_OK;
 }
 
