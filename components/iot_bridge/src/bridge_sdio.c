@@ -403,9 +403,7 @@ esp_netif_t* esp_bridge_create_sdio_netif(esp_netif_ip_info_t* ip_info, uint8_t 
             esp_bridge_netif_list_add(netif, sdio_netif_dhcp_status_change_cb, sdio_netif_dhcp_status_change_cb);
             esp_netif_get_ip_info(netif, &netif_ip_info);
             ESP_LOGI(TAG, "SDIO IP Address:" IPSTR, IP2STR(&netif_ip_info.ip));
-#if CONFIG_LWIP_IPV4_NAPT
-            esp_netif_napt_enable(netif);
-#endif
+            esp_bridge_netif_napt_enable(netif);
         } else {
             esp_bridge_netif_list_add(netif, NULL, NULL);
         }

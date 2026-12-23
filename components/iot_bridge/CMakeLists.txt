@@ -52,7 +52,8 @@ endif()
 
 idf_component_register(SRCS "${srcs}"
                        INCLUDE_DIRS "${include_dirs}"
-                       REQUIRES "${requires}")
+                       REQUIRES "${requires}"
+                       PRIV_REQUIRES "lwip")
 
 execute_process(COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/config)
 execute_process(COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_LIST_DIR}/include/esp_bridge_lwip_hook.h ${CMAKE_BINARY_DIR}/config/)

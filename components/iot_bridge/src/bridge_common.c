@@ -27,6 +27,9 @@
 #include "lwip/inet.h"
 #include "lwip/ip_addr.h"
 #include "lwip/netif.h"
+#if CONFIG_LWIP_IPV4_NAPT
+#include "lwip/lwip_napt.h"
+#endif
 #include "esp_netif_net_stack.h"
 #include "dhcpserver/dhcpserver.h"
 
@@ -673,6 +676,36 @@ next_netif:
     return ESP_OK;
 }
 
+#if CONFIG_LWIP_IPV4_NAPT
+static esp_err_t bridge_napt_enable_cb(void *ctx)
+{
+    struct netif *lwip_netif = esp_netif_get_netif_impl((esp_netif_t *)ctx);
+    if (!lwip_netif) {
+        return ESP_FAIL;
+    }
+
+    return ip_napt_enable_netif(lwip_netif, 1) ? ESP_OK : ESP_FAIL;
+}
+#endif
+
+esp_err_t esp_bridge_netif_napt_enable(esp_netif_t *netif)
+{
+    if (!netif) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+#if CONFIG_LWIP_IPV4_NAPT
+    esp_err_t err = esp_netif_tcpip_exec(bridge_napt_enable_cb, netif);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Failed to enable NAPT on %s: %s",
+                 esp_netif_get_ifkey(netif), esp_err_to_name(err));
+    }
+    return err;
+#else
+    return ESP_ERR_NOT_SUPPORTED;
+#endif
+}
+
 esp_netif_t* esp_bridge_create_netif(esp_netif_config_t* config, esp_netif_ip_info_t* custom_ip_info, uint8_t custom_mac[6], bool enable_dhcps)
 {
     esp_netif_ip_info_t allocate_ip_info = { 0 };
@@ -1080,9 +1113,7 @@ esp_err_t esp_bridge_netif_set_ip_info(esp_netif_t *netif, esp_netif_ip_info_t *
                 p = p->next;
             }
 
-#if CONFIG_LWIP_IPV4_NAPT
-            esp_netif_napt_enable(netif);
-#endif
+            esp_bridge_netif_napt_enable(netif);
         } else if (esp_netif_get_flags(netif) & ESP_NETIF_DHCP_CLIENT) {
             ESP_ERROR_CHECK(esp_netif_dhcpc_get_status(netif, &state));
 
