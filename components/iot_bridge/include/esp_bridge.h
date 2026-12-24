@@ -297,7 +297,7 @@ esp_err_t esp_bridge_netif_network_segment_conflict_update(esp_netif_t *esp_neti
  *
  * @return
  *     - ESP_OK: IP information loaded successfully.
- *     - Other: Error code indicating failure during loading.
+ *     - Other: Loading failed. Both output parameters remain unchanged.
  */
 esp_err_t esp_bridge_load_ip_info_from_nvs(const char *name, esp_netif_ip_info_t *ip_info, bool *conflict_check);
 
