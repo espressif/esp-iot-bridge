@@ -27,7 +27,7 @@ Follow detailed instructions provided specifically for this example.
 
 You can select the interface (USB/ETH/SPI/SDIO) connected to the PC/MCU in `Component config → Bridge Configuration → The interface used to provide network data forwarding for other devices` of `menuconfig`.
 
-Note: The USB Network Class defaults to CONFIG_TINYUSB_NET_ECM. If you want to recognize the USB NIC device on a Windows computer, you need to select CONFIG_TINYUSB_NET_RNDIS.
+Note: USB data forwarding uses USB CDC-NCM via `esp_tinyusb` (`CONFIG_TINYUSB_NET_MODE_NCM=y` under `Component config → TinyUSB Stack → Network driver (ECM/NCM/RNDIS) → Network mode → NCM`). CDC-NCM is natively supported on Linux, macOS, and Windows 10 (1903+) / Windows 11 (`UsbNcm` inbox driver). ECM and RNDIS are not supported by the current `esp_tinyusb` integration.
 
 #### Build and Flash
 Run `idf.py flash monitor` to build, flash and monitor the project.

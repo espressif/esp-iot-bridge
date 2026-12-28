@@ -151,9 +151,10 @@ menu "Bridge Configuration"
         config BRIDGE_DATA_FORWARDING_NETIF_USB
             bool "Use USB interface to provide network data forwarding for other devices"
             depends on IDF_TARGET_ESP32S2 || IDF_TARGET_ESP32S3 || IDF_TARGET_ESP32S31 || IDF_TARGET_ESP32P4
-            select TINYUSB
-            select TINYUSB_NET_ENABLED
             default n
+            help
+                Uses USB CDC-NCM via esp_tinyusb. Ensure CONFIG_TINYUSB_NET_MODE_NCM is enabled under:
+                Component config -> TinyUSB Stack -> Network driver (ECM/NCM/RNDIS) -> Network mode -> NCM.
 
         config BRIDGE_DATA_FORWARDING_NETIF_ETHERNET
             depends on !BRIDGE_NETIF_ETHERNET_AUTO_WAN_OR_LAN && BRIDGE_ETHERNET_NETIF_ENABLE
