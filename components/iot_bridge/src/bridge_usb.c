@@ -38,6 +38,10 @@
 #error "USB BTH is not supported"
 #endif
 
+#if !CONFIG_TINYUSB_NET_MODE_NCM
+#error "USB data forwarding requires CONFIG_TINYUSB_NET_MODE_NCM (TinyUSB Stack -> Network driver -> NCM)"
+#endif
+
 /* Define those to better describe your network interface. */
 #define IFNAME0 'u'
 #define IFNAME1 's'
@@ -48,14 +52,13 @@ static const char* TAG = "bridge_usb";
 
 esp_netif_t* usb_netif;
 
-#if CONFIG_TINYUSB_NET_MODE_ECM_RNDIS || CONFIG_TINYUSB_NET_MODE_NCM
 static uint8_t s_usb_port = 0;
 static esp_timer_handle_t s_usb_link_up_timer = NULL;
 
 static void usb_set_link_state_cb(void *arg)
 {
     bool is_up = (bool)(uintptr_t)arg;
-    if (tud_inited()) {
+    if (tud_inited() && tud_mounted()) {
         tud_network_link_state(s_usb_port, is_up);
     }
 }
@@ -65,11 +68,9 @@ static void usb_link_up_timer_cb(void *arg)
     (void)arg;
     usbd_defer_func(usb_set_link_state_cb, (void *)(uintptr_t)true, false);
 }
-#endif
 
 static esp_err_t esp_bridge_usb_reset(void)
 {
-#if CONFIG_TINYUSB_NET_MODE_ECM_RNDIS || CONFIG_TINYUSB_NET_MODE_NCM
     if (s_usb_link_up_timer && tud_mounted()) {
         if (!esp_timer_is_active(s_usb_link_up_timer)) {
             usbd_defer_func(usb_set_link_state_cb, (void *)(uintptr_t)false, false);
@@ -77,10 +78,6 @@ static esp_err_t esp_bridge_usb_reset(void)
         esp_timer_stop(s_usb_link_up_timer);
         esp_timer_start_once(s_usb_link_up_timer, BRIDGE_USB_LINK_RESET_DELAY_US);
     }
-#else
-    ESP_LOGE(TAG, "You need to reset the USB Nic to get the new IP");
-    ESP_LOGE(TAG, "If you want automatic reset, please use USB CDC-ECM or CDC-NCM");
-#endif
     return ESP_OK;
 }
 
@@ -101,7 +98,6 @@ static void esp_bridge_usb_init(void)
     ESP_LOGI(TAG, "USB device initialization");
     const tinyusb_config_t tusb_cfg = TINYUSB_DEFAULT_CONFIG();
     ESP_ERROR_CHECK(tinyusb_driver_install(&tusb_cfg));
-#if CONFIG_TINYUSB_NET_MODE_ECM_RNDIS || CONFIG_TINYUSB_NET_MODE_NCM
     s_usb_port = (uint8_t)tusb_cfg.port;
     if (!s_usb_link_up_timer) {
         const esp_timer_create_args_t timer_args = {
@@ -110,7 +106,6 @@ static void esp_bridge_usb_init(void)
         };
         ESP_ERROR_CHECK(esp_timer_create(&timer_args, &s_usb_link_up_timer));
     }
-#endif
 
     tinyusb_net_config_t net_config = {
         .on_recv_callback = usb_recv_callback,

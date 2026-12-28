@@ -78,16 +78,16 @@ ESP-IoT-Bridge 方案提供多个网络接口，不同的网络接口可以分�
 
 备注：
 
-- **ESP32 没有 USB 接口，ESP32-C3 的 USB 接口无法用于通讯。如需使用 <font color=red>USB 网卡 </font>或 <font color=red>Cat.1 4G(USB)</font> 功能，请选择 ESP32-S2 或 ESP32-S3。**
+- **ESP32 没有 USB-OTG 接口，ESP32-C3 等芯片的 USB Serial/JTAG 接口无法用于 USB 网络通讯。如需使用 <font color=red>USB 网卡</font>功能，请选择 ESP32-S2、ESP32-S3、ESP32-S31 或 ESP32-P4；如需使用 <font color=red>Cat.1 4G(USB)</font> 功能，请选择 ESP32-S2 或 ESP32-S3。**
 - **只有 ESP32 支持以太网接口，其它芯片需要外接 SPI 连接以太网芯片。关于 ESP32 MAC & PHY 配置，请参考 [配置 MAC 和 PHY](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-reference/network/esp_eth.html#configure-mac-and-phy)。**
 - **使用 Thread 边界路由器时，需要搭配 802.15.4 芯片，如 ESP32-H2。**
 - **对于 ESP32 SDIO 接口，硬件上有管脚上拉需求，具体请参考 [SD 上拉需求](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-reference/peripherals/sd_pullup_requirements.html)。**
 
 ### ​注意事项
-- 从 ([a4ab5cc](https://github.com/espressif/esp-iot-bridge/commit/a4ab5ccdbe07329802fff2778c67496b83ecf0dd)) 之后 esp-iot-bridge 只支持 esp-idf/v5.x 版本。
-- 自 **iot_bridge v1.0.0** 起，USB 功能需要使用 **ESP-IDF v5.1.4 或更高版本**。对于使用 **ESP-IDF 5.0-5.1.3** 的系统：
-    - **推荐方案**：升级 ESP-IDF 至 ≥ v5.3.0
-    - **旧版兼容方案**：降级 iot_bridge 至 v0.11.9（当前最新版 esp_tinyusb 组件不支持 RNDIS 协议，如需 RNDIS 功能必须采用此特定配置）
+- 当前版本要求 **ESP-IDF ≥ v5.3**（见 `idf_component.yml`），CI 验证覆盖 **5.3–5.5** 及 **6.0–6.2**。
+- 自 **iot_bridge v1.0.0** 起，USB 数据转发基于 `espressif/esp_tinyusb` 使用 **USB CDC-NCM** 协议（需开启 `CONFIG_TINYUSB_NET_MODE_NCM=y`），支持 Linux、macOS 以及 Windows 10 (1903+) / Windows 11 原生免驱（内置 `UsbNcm` 驱动）。当前版本（`esp_tinyusb` 3.x）要求 **ESP-IDF ≥ v5.3**（早期 `v1.0.x` 要求 ≥ v5.1.4），且 `esp_tinyusb` 的默认 `tinyusb_net` 封装不支持 ECM 和 RNDIS。对于使用 **ESP-IDF 5.0-5.1.3** 或强依赖旧版 RNDIS 的系统：
+    - **推荐方案**：升级 ESP-IDF 至 ≥ v5.3.0 并使用 USB CDC-NCM
+    - **旧版兼容方案**：降级 iot_bridge 至 v0.11.9（仅当目标主机不支持 NCM、必须使用 RNDIS 协议时采用此配置）
         ```yml
         espressif/iot_bridge:
             version: "0.11.9"
@@ -98,11 +98,11 @@ ESP-IoT-Bridge 方案提供多个网络接口，不同的网络接口可以分�
             - if: "target in [esp32s2, esp32s3]"
             - if: "idf_version < 5.1.4"
         ```
-    | 组件版本         | ESP-IDF版本       | USB支持  | RNDIS支持 | 解决方案                  |
-    |------------------|-------------------|----------|-----------|---------------------------|
-    | **iot_bridge ≥1.0.0** | **ESP-IDF ≥5.1.4** | ✅ 支持 | ❌ 不支持   | 使用 esp_tinyusb 组件 |
+    | 组件版本         | ESP-IDF版本       | USB协议支持  | RNDIS支持 | 解决方案                  |
+    |------------------|-------------------|--------------|-----------|---------------------------|
+    | **iot_bridge ≥1.0.0** | **ESP-IDF ≥5.1.4**（最新版需 ≥5.3，CI 覆盖 5.3–6.2） | ✅ CDC-NCM (`esp_tinyusb`) | ❌ 不支持   | 启用 `CONFIG_TINYUSB_NET_MODE_NCM=y`（支持 Linux / macOS / Win10+） |
     | **iot_bridge ≥1.0.0** | **ESP-IDF 5.0-5.1.3** | ❌ 不支持 | ❌ 不支持   | 升级 ESP-IDF **或** 降级至 iot_bridge 0.11.9 |
-    | **iot_bridge 0.11.9** | **ESP-IDF 5.0+** | ✅ 支持 | ✅ 支持（idf5.0-5.1.3） | <pre>espressif/iot_bridge:<br>  version: "0.11.9"<br>usb_device:<br>  path: components/usb/usb_device<br>  git: https://github.com/espressif/esp-iot-bridge.git<br>  rules:<br>  - if: "target in [esp32s2, esp32s3]"<br>  - if: "idf_version < 5.1.4"</pre> |
+    | **iot_bridge 0.11.9** | **ESP-IDF 5.0+** | ✅ ECM/RNDIS (`usb_device`) | ✅ 支持（idf5.0-5.1.3） | <pre>espressif/iot_bridge:<br>  version: "0.11.9"<br>usb_device:<br>  path: components/usb/usb_device<br>  git: https://github.com/espressif/esp-iot-bridge.git<br>  rules:<br>  - if: "target in [esp32s2, esp32s3]"<br>  - if: "idf_version < 5.1.4"</pre> |
 - 同时使能多个外网接口（如 Wi-Fi station + 以太网）时，ESP-NETIF 按路由优先级选择 default netif：在已 up 且已获取 IP 的接口中选择优先级最高的。各外网接口的优先级可在 `Bridge Configuration → The interface used to connect to the external network → Route priority of the external network interfaces` 中配置。不会检测外网接口是否能访问互联网。
     - 使能 `CONFIG_ESP_NETIF_SET_DNS_PER_DEFAULT_NETIF`（由 `CONFIG_BRIDGE_ENABLE` imply 打开，ESP-IDF v5.2.3、v5.3.2、v5.4 及以上支持）时，数据转发接口的 DNS 始终跟随当前 default netif；否则使用最后获取 IP 的外网接口的 DNS。已有工程若 `sdkconfig` 中该选项已为 `n`，需要手动打开。
     - 如果应用手动调用 `esp_netif_set_default_netif()`，需要随后调用 `esp_bridge_update_dns_info(netif, NULL)` 同步数据转发接口的 DNS。注意手动设置后，ESP-NETIF 不再自动选择 default netif（即使该接口 down），直到该接口被销毁。建议在其他外网接口获取 IP 之前设置。
@@ -149,7 +149,7 @@ ESP-IoT-Bridge 设备可搭载插有 SIM 卡的移动网络模块，网络模块
 
 ESP-IoT-Bridge 设备可通过多个网络接口（USB/SDIO/SPI）接入 PC 或 MCU，在连接成功后，PC 或 MCU 等设备会新增一个网卡。待配网成功后，即可为设备提供上网能力。
 
-- USB 线一端连接至 ESP32-S2/ESP32-S2S3 的 GPIO19/20，一端连接至 MCU
+- USB 线一端连接至 ESP32-S2/ESP32-S3 的 GPIO19/20，一端连接至 MCU
 
     |             | USB_DP | USB_DM |
     | ----------- | ------ | ------ |

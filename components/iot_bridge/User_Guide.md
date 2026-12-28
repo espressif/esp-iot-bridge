@@ -80,7 +80,7 @@ To summarize, the above table mainly involves the following application scenario
 
 Notes:
 
-- **ESP32 does not have a USB interface and the USB interface for ESP32-C3 cannot be used for application communication. If you need to use <font color=red> USB NIC </font> or <font color=red> Cat.1 4G (USB)</font> function, choose ESP32-S2 or ESP32-S3.**
+- **ESP32 does not have a USB-OTG interface and the USB Serial/JTAG interface on chips such as ESP32-C3 cannot be used for USB networking. If you need the <font color=red>USB NIC</font> function, choose ESP32-S2, ESP32-S3, ESP32-S31, or ESP32-P4; for <font color=red>Cat.1 4G (USB)</font>, choose ESP32-S2 or ESP32-S3.**
 - **Only ESP32 supports Ethernet interface. Other chips need to connect with external Ethernet chip over SPI. For ESP32 MAC & PHY configuration, see [Configure MAC and PHY](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-reference/network/esp_eth.html#configure-mac-and-phy).**
 - **When using the Thread Border Router, an 802.15.4 chip is required, such as ESP32-H2.**
 - **For ESP32 SDIO interface, the pin pull-up requirements should be applied to the hardware. For details, see [SD Pull-up Requirements](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-reference/peripherals/sd_pullup_requirements.html).**
@@ -88,9 +88,9 @@ Notes:
 ### Notes
 
 - Current releases require **ESP-IDF ≥5.3** (see `idf_component.yml`). CI validates against release **5.3–5.5** and **6.0–6.2**.
-- Starting from **iot_bridge v1.0.0**, USB features require **ESP-IDF v5.1.4 or later**. For systems using **ESP-IDF 5.0-5.1.3**:
-    - **Recommended**: Upgrade ESP-IDF to ≥ v5.3.0
-    - **Legacy compatibility**: Downgrade iot_bridge to v0.11.9 (the latest esp_tinyusb component does not support RNDIS; use this configuration if RNDIS is required)
+- Starting from **iot_bridge v1.0.0**, USB data forwarding uses `espressif/esp_tinyusb` in **USB CDC-NCM** mode (`CONFIG_TINYUSB_NET_MODE_NCM=y`), which is natively supported on Linux, macOS, and Windows 10 (1903+) / Windows 11 (`UsbNcm` inbox driver). Current releases (`esp_tinyusb` 3.x) require **ESP-IDF ≥ v5.3** (earlier `v1.0.x` releases required ≥ v5.1.4). ECM and RNDIS are not supported via `esp_tinyusb`'s default `tinyusb_net` wrapper. For systems using **ESP-IDF 5.0-5.1.3** or strictly requiring legacy RNDIS:
+    - **Recommended**: Upgrade ESP-IDF to ≥ v5.3.0 and use USB CDC-NCM
+    - **Legacy compatibility**: Downgrade iot_bridge to v0.11.9 (required only if legacy RNDIS is needed on older systems without NCM support)
         ```yml
         espressif/iot_bridge:
             version: "0.11.9"
@@ -101,11 +101,11 @@ Notes:
             - if: "target in [esp32s2, esp32s3]"
             - if: "idf_version < 5.1.4"
         ```
-    | Component Version    | ESP-IDF Version       | USB Support | RNDIS Support | Solution                  |
-    |----------------------|-----------------------|-------------|---------------|---------------------------|
-    | **iot_bridge ≥1.0.0** | **ESP-IDF ≥5.1.4 (incl. 6.1)**   | ✅ Supported | ❌ Unsupported | Use esp_tinyusb component |
+    | Component Version    | ESP-IDF Version       | USB Protocol | RNDIS Support | Solution                  |
+    |----------------------|-----------------------|--------------|---------------|---------------------------|
+    | **iot_bridge ≥1.0.0** | **ESP-IDF ≥5.1.4** (≥5.3 for latest; CI: 5.3–6.2) | ✅ CDC-NCM (`esp_tinyusb`) | ❌ Unsupported | Enable `CONFIG_TINYUSB_NET_MODE_NCM=y` (works on Linux, macOS, Win10/11) |
     | **iot_bridge ≥1.0.0** | **ESP-IDF 5.0-5.1.3** | ❌ Unsupported | ❌ Unsupported | Upgrade ESP-IDF **or** downgrade to iot_bridge 0.11.9 |
-    | **iot_bridge 0.11.9** | **ESP-IDF 5.0+**     | ✅ Supported | ✅ Supported (idf5.0-5.1.3) | <pre>espressif/iot_bridge:<br>  version: "0.11.9"<br>usb_device:<br>  path: components/usb/usb_device<br>  git: https://github.com/espressif/esp-iot-bridge.git<br>  rules:<br>  - if: "target in [esp32s2, esp32s3]"<br>  - if: "idf_version < 5.1.4"</pre> |
+    | **iot_bridge 0.11.9** | **ESP-IDF 5.0+**     | ✅ ECM/RNDIS (`usb_device`) | ✅ Supported (idf5.0-5.1.3) | <pre>espressif/iot_bridge:<br>  version: "0.11.9"<br>usb_device:<br>  path: components/usb/usb_device<br>  git: https://github.com/espressif/esp-iot-bridge.git<br>  rules:<br>  - if: "target in [esp32s2, esp32s3]"<br>  - if: "idf_version < 5.1.4"</pre> |
 - When multiple external netifs are enabled (e.g. Wi-Fi station + Ethernet), ESP-NETIF selects the default netif by route priority: the netif with the highest priority that is up and has an IP is used. Route priorities can be configured in `Bridge Configuration → The interface used to connect to the external network → Route priority of the external network interfaces`. Internet connectivity of the external netif is not checked.
     - With `CONFIG_ESP_NETIF_SET_DNS_PER_DEFAULT_NETIF` enabled (implied by `CONFIG_BRIDGE_ENABLE`, available since ESP-IDF v5.2.3, v5.3.2 and v5.4), the DNS of the data forwarding netifs always follows the current default netif. Otherwise, the DNS of the external netif that got an IP last is used. Existing projects with this option already set to `n` in `sdkconfig` need to enable it manually.
     - If the application calls `esp_netif_set_default_netif()` manually, call `esp_bridge_update_dns_info(netif, NULL)` afterwards to synchronize the DNS of the data forwarding netifs. Note that after a manual setting, ESP-NETIF no longer selects the default netif automatically (even if that netif goes down) until it is destroyed. It is recommended to set it before the other external netifs get an IP.
