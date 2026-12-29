@@ -7,7 +7,7 @@ documentation:
 issues: https://github.com/espressif/esp-iot-bridge/issues
 dependencies:
   idf: '>=5.3'
-  espressif/cmake_utilities: 1.*
+  espressif/cmake_utilities: "*"
   espressif/esp_modem:
     version: 2.*
     rules:

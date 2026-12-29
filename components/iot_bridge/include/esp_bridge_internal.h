@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2022 Espressif Systems (Shanghai) CO LTD
+ * SPDX-FileCopyrightText: 2022-2026 Espressif Systems (Shanghai) CO LTD
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -44,13 +44,15 @@ esp_err_t esp_netif_up(esp_netif_t *esp_netif);
  * @brief  Create a netif interface and configure it.
  *
  * @param[in]  config netif configuration
- * @param[in]  ip_info custom ip address, if you choose to use the system to automatically assign, set NULL.
+ * @param[in]  ip_info Custom IP configuration, or NULL for automatic assignment.
+ *                     For a DHCP server netif, the IP must be a valid host address (not a network or broadcast
+ *                     address) and its subnet must fit within one RFC 1918 block.
  * @param[in]  mac custom mac address, if you choose to use the system to automatically assign, set NULL.
  * @param[in]  enable_dhcps whether to enable DHCP server
  *
  * @return
  *     - instance: create netif instance successfully
- *     - NULL: create modem netif instance failed because some error occurred
+ *     - NULL: failed to create or configure the netif (e.g. invalid config/custom IP or exhausted LAN subnet pool)
  */
 esp_netif_t *esp_bridge_create_netif(esp_netif_config_t *config, esp_netif_ip_info_t *ip_info, uint8_t mac[6], bool enable_dhcps);
 
@@ -81,12 +83,12 @@ esp_err_t _esp_bridge_netif_list_add(esp_netif_t *netif, dns_change_cb_t dns_cha
 esp_err_t esp_bridge_netif_list_remove(esp_netif_t *netif);
 
 /**
- * @brief Whether an IPv4 in lwIP **network byte order** (same layout as ip4_addr_t.addr) is non-assignable (multicast, loopback, etc.).
+ * @brief Whether an IPv4 address is within an RFC 1918 private block allowed for LAN allocation.
  *
  * @param ipv4_net Address in network byte order, e.g. the value passed to esp_bridge_netif_network_segment_is_used() as segment base,
  *                  or htonl(bridge_ip_host + 1) for the DHCP client address to be assigned.
  */
-bool esp_bridge_ipv4_host_order_is_special(uint32_t ipv4_net);
+bool esp_bridge_ipv4_is_private(uint32_t ipv4_net);
 
 /**
  * @brief  Request to allocate an ip information that does not conflict with the existing netif ip network segment.
